@@ -786,11 +786,13 @@ This means queries like "What was the diagram on ReLU?" can find the image's tex
 
 | # | Issue | File | Status |
 |---|-------|------|--------|
-| 1 | Global mutable state (no concurrency safety) | server.py, ui/app.py | Open |
-| 2 | `_pending_chunks` shared state (parallel indexing corrupts data) | knowledge_store.py | Open |
-| 3 | `asyncio.run()` per message destroys event loop | ui/app.py | Open |
+| 1 | Global mutable state (no concurrency safety) | server.py, ui/app.py | **FIXED** (Session 9 — ApplicationContext) |
+| 2 | `_pending_chunks` shared state (parallel indexing corrupts data) | knowledge_store.py | **FIXED** (Session 9 — write locking) |
+| 3 | `asyncio.run()` per message destroys event loop | ui/app.py | **FIXED** (Session 9 — persistent event loop) |
 | 4 | No transaction boundaries in indexing | indexer.py | Open |
-| 5 | SQLite no write locking | knowledge_store.py, state_store.py | Open |
+| 5 | SQLite no write locking | knowledge_store.py, state_store.py | **FIXED** (Session 9 — threading.Lock) |
+| 6 | LanceDB `list_tables()` returns object not list | knowledge_store.py | **FIXED** (Session 10) |
+| 7 | Custom chunker produces garbage chunks (16-char noise, 21K-char monsters, 37% page loss) | chunker.py | Open — **replace with Docling HybridChunker** |
 
 **P1 — Significant (quality/reliability):**
 
@@ -882,3 +884,126 @@ Fix 3: Reduced batch sizes
 | qwen3-vl:8b | 8B | Vision + tools | Best for multimodal documents |
 
 AirRAG requires proper JSON function calling — the agent's ReAct loop depends on structured tool calls. Models under ~3B parameters cannot reliably produce correct tool call JSON via Ollama's OpenAI-compatible endpoint.
+
+---
+
+## 18. Chunk Quality Audit — Critical Findings (Session 10, 2026-03-10)
+
+### Diagnostic Results
+
+After ingesting all 3 test documents (2,459 pages → 2,524 chunks), a chunk quality diagnostic revealed 5 systemic problems in the ingestion pipeline.
+
+### Problem 1: Page Coverage Loss
+
+Content is silently dropped — pages with no text after table/code extraction produce no chunks.
+
+| Document | Pages | Pages Covered | % Lost |
+|----------|------:|:---:|:---:|
+| ML Book | 564 | 447 | 20.7% |
+| Jane Eyre | 813 | 583 | 28.3% |
+| testing.pdf | 1082 | 682 | 37.0% |
+
+### Problem 2: Noise Chunks
+
+`ChunkConfig.min_chunk_length = 50` exists in config but **the chunker never checks it**. The only gate is `_MIN_ELEMENT_CHARS = 30` for tables/code — text chunks have no minimum.
+
+Examples: `## 234 Jane Eyre` (16 chars), `## 'Afterwards?'` (16 chars), `## 'What does He say? '` (23 chars).
+
+Size distribution for Jane Eyre: 46 chunks under 100 chars (6.7%).
+
+### Problem 3: Oversized Chunks
+
+Tables and code blocks are extracted whole with NO maximum size enforcement. The LangChain splitter only runs on remaining text — structured elements bypass all size control.
+
+- testing.pdf: max chunk = **21,459 chars** (~5,000 words)
+- ML Book: 20 chunks over 5,000 chars
+- testing.pdf: 25 chunks over 5,000 chars
+
+Large chunks dilute embedding signal — a query about one topic matches a chunk covering 10 topics.
+
+### Problem 4: Bad Chapter Detection
+
+Docling sometimes identifies dialogue or random text fragments as headings. The chunker's `chapter_map` inherits these verbatim:
+
+- `cup?'`
+- `digression he proceeded—`
+- `'I SHOULD KILL YOU — I AM KILLING YOU? Your`
+
+### Problem 5: Text Buffer Concatenation Destroys Structure
+
+`chunk_pages()` in `chunker.py` (lines 172-176) concatenates ALL remaining text across ALL pages into one giant string buffer, then runs LangChain RCTS on it. This:
+- Destroys page boundaries (page attribution becomes approximate)
+- Loses document structure that Docling extracted
+- Is why Jane Eyre showed "0 chunks" for 800 pages straight — text accumulated in buffer, only chunked at the very end
+
+### Root Cause: We Throw Away Docling's Structured Output
+
+The real issue is architectural. Our `docling_parser.py` converts Docling's rich `DoclingDocument` (heading tree, typed elements, table structures, figure captions) into flat `ParsedPage(text, page_number, chapter)`. Then our custom chunker tries to reconstruct structure with regex — badly.
+
+**Docling v2.77.0 provides two built-in chunkers that work on `DoclingDocument`:**
+
+1. **HierarchicalChunker** — one chunk per element, with parent headings as metadata
+2. **HybridChunker** — splits oversized chunks, merges undersized adjacent chunks, accepts user's embedding tokenizer for accurate sizing, `contextualize()` prepends full heading hierarchy
+
+### Fix Plan
+
+**Tier 1 — Replace Custom Chunker with Docling HybridChunker:**
+```
+BEFORE: Document → Docling → flatten to text → regex tables → concat → LangChain RCTS
+AFTER:  Document → Docling → DoclingDocument → HybridChunker(tokenizer) → Chunks
+```
+
+This eliminates Problems 1-5 at their root:
+- HybridChunker merges undersized chunks (fixes Problem 2)
+- HybridChunker splits oversized chunks (fixes Problem 3)
+- HybridChunker uses Docling's real heading tree (fixes Problem 4)
+- No text concatenation — works on structured elements (fixes Problem 5)
+- Structure-aware splitting doesn't lose content (fixes Problem 1)
+
+**Tier 2 — Format-Specific Improvements:**
+- Route CSV/XLSX through Docling's native parsers (not custom structured.py)
+- Route DOCX through Docling (not python-docx dump-all-paragraphs)
+- Split large tables by row groups (use existing `table_rows_per_chunk` config)
+
+**Tier 3 — Production Polish:**
+- Database connector (SQLAlchemy introspection)
+- Chunk quality scoring at ingestion time
+- Semantic chunking (embedding similarity boundaries)
+
+### Updated Outstanding Issues
+
+| # | Issue | Priority | Status |
+|---|-------|----------|--------|
+| P0-1 | Global mutable state | P0 | **FIXED** (Session 9 — ApplicationContext) |
+| P0-2 | `_pending_chunks` race condition | P0 | **FIXED** (Session 9 — write locking) |
+| P0-3 | `asyncio.run()` per message | P0 | **FIXED** (Session 9 — persistent event loop) |
+| P0-5 | SQLite no write locking | P0 | **FIXED** (Session 9 — threading.Lock) |
+| P0-6 | LanceDB `list_tables()` returns object, not list | P0 | **FIXED** (Session 10) |
+| P0-7 | Custom chunker produces garbage (16-char, 21K-char, 37% page loss) | P0 | **Open** — replace with Docling HybridChunker |
+| P0-4 | No transaction boundaries in indexing | P0 | Open |
+| P1-7 | Same embedding for all query variants | P1 | Open |
+| P1-11 | Streaming variant lacks self-reflection | P1 | Open |
+
+---
+
+## 19. Docling Full Format Support Reference (v2.77.0, March 2026)
+
+### Supported Input Formats
+
+**Documents:** PDF, DOCX, PPTX, XLSX, HTML/XHTML, CSV, Markdown, AsciiDoc, LaTeX
+**Images:** PNG, JPEG, TIFF, BMP, WEBP
+**Audio (ASR extra):** WAV, MP3, M4A, AAC, OGG, FLAC
+**Video (ASR extra + ffmpeg):** MP4, AVI, MOV
+**Specialized XML:** USPTO, JATS, XBRL
+**Other:** WebVTT, METS/GBS, Docling JSON
+
+### NOT Supported
+- SQL databases (need custom connector)
+- Legacy Office (DOC, PPT, XLS — only OOXML)
+- Email (EML, MSG)
+- EPUB
+- Generic JSON/XML (we keep custom parsers for these)
+
+### Chunking Capabilities
+- **HierarchicalChunker** — one chunk per element, section heading metadata
+- **HybridChunker** — token-aware splitting/merging, accepts embedding tokenizer, heading contextualization

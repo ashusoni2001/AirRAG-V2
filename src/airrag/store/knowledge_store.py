@@ -108,7 +108,8 @@ class KnowledgeStore:
     def _init_lance_table(self) -> None:
         """Initialize or open the chunks table in LanceDB."""
         table_name = "chunks"
-        existing = self._lance_db.list_tables() if hasattr(self._lance_db, 'list_tables') else self._lance_db.table_names()
+        raw = self._lance_db.list_tables() if hasattr(self._lance_db, 'list_tables') else self._lance_db.table_names()
+        existing = raw.tables if hasattr(raw, 'tables') else list(raw)
         if table_name in existing:
             self._chunks_table = self._lance_db.open_table(table_name)
         else:
