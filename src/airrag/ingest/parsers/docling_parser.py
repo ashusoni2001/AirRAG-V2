@@ -308,6 +308,38 @@ def parse_docling(path: Path, quality: str = "standard") -> Iterator[ParsedPage]
             )
 
 
+def convert_docling(path: Path, quality: str = "standard"):
+    """Convert a document to a Docling DoclingDocument (structured representation).
+
+    Returns the raw DoclingDocument object, preserving the full heading tree,
+    element types, table structures, and provenance metadata. This is used
+    by the HybridChunker for structure-aware chunking.
+
+    Args:
+        path: Path to the document.
+        quality: "fast" | "standard" | "full"
+
+    Returns:
+        A docling_core DoclingDocument object.
+    """
+    path = Path(path)
+    suffix = path.suffix.lower()
+
+    if suffix not in _EXT_TO_FORMAT:
+        raise ValueError(
+            f"Unsupported file type: {suffix}. "
+            f"Supported: {sorted(SUPPORTED_EXTENSIONS)}"
+        )
+
+    log.info(f"Docling converting {path.name} (quality={quality})")
+    converter = _get_converter(quality)
+    t_convert = time.perf_counter()
+    result = converter.convert(str(path))
+    elapsed = time.perf_counter() - t_convert
+    log.info(f"Docling conversion complete in {elapsed:.1f}s")
+    return result.document
+
+
 def count_pages_docling(path: Path) -> int:
     """Count pages without full conversion."""
     suffix = path.suffix.lower()
