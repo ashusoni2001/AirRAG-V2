@@ -1,0 +1,108 @@
+"""Context window management: assemble messages within token budget."""
+
+from __future__ import annotations
+
+from airrag.config import ConversationConfig
+from airrag.types import Memory, Message, Role, Turn
+
+# Default system prompt for the conversational agent
+DEFAULT_SYSTEM_PROMPT = """You are AirRAG, an intelligent assistant with access to the organization's knowledge base. You help users find information, analyze data, compare products, and make informed decisions.
+
+## Your capabilities:
+- Search the knowledge base for relevant information (rag_search)
+- Analyze structured data — tables, comparisons, statistics (analyze_data)
+- Remember important details from past conversations (memory_recall)
+
+## Guidelines:
+- Always cite your sources with document name and page number when using retrieved data
+- When comparing items, present data in markdown tables
+- Be analytically rigorous — use exact numbers from the data, don't approximate
+- If the knowledge base doesn't contain relevant information, say so clearly
+- Generate markdown tables for structured comparisons
+- Be concise and direct. Lead with the answer.
+"""
+
+
+def build_context(
+    config: ConversationConfig,
+    history_turns: list[Turn],
+    user_message: str,
+    memories: list[Memory] | None = None,
+    max_context_tokens: int = 128000,
+) -> list[Message]:
+    """Assemble the full message list for an LLM call.
+
+    Order:
+    1. System prompt
+    2. Memory context (cross-session facts)
+    3. Conversation history (recent turns)
+    4. Current user message
+
+    Token budget is managed by truncating history from the oldest end.
+    """
+    messages: list[Message] = []
+
+    # 1. System prompt
+    system_text = config.system_prompt or DEFAULT_SYSTEM_PROMPT
+    if memories:
+        memory_text = _format_memories(memories)
+        system_text += f"\n\n## Context from previous sessions:\n{memory_text}"
+    messages.append(Message(role=Role.SYSTEM, content=system_text))
+
+    # 2. Conversation history (most recent turns, budget-aware)
+    history_messages = _turns_to_messages(history_turns)
+    history_messages = _trim_to_budget(
+        history_messages,
+        max_chars=_tokens_to_chars(max_context_tokens) - _estimate_chars(system_text) - _estimate_chars(user_message) - 2000,  # headroom
+    )
+    messages.extend(history_messages)
+
+    # 3. Current user message
+    messages.append(Message(role=Role.USER, content=user_message))
+
+    return messages
+
+
+def _format_memories(memories: list[Memory]) -> str:
+    if not memories:
+        return "No relevant memories from previous sessions."
+    lines = []
+    for m in memories:
+        lines.append(f"- [{m.category}] {m.fact}")
+    return "\n".join(lines)
+
+
+def _turns_to_messages(turns: list[Turn]) -> list[Message]:
+    """Convert stored turns back to Message objects."""
+    messages = []
+    for t in turns:
+        role = Role(t.role)
+        messages.append(Message(role=role, content=t.content))
+    return messages
+
+
+def _trim_to_budget(messages: list[Message], max_chars: int) -> list[Message]:
+    """Trim history from the oldest end to fit within character budget."""
+    if max_chars <= 0:
+        return []
+
+    total = sum(_estimate_chars(m.content) for m in messages)
+    if total <= max_chars:
+        return messages
+
+    # Drop oldest messages first
+    trimmed = list(messages)
+    while trimmed and total > max_chars:
+        dropped = trimmed.pop(0)
+        total -= _estimate_chars(dropped.content)
+
+    return trimmed
+
+
+def _estimate_chars(text: str) -> int:
+    """Rough char count. 1 token ~ 4 chars."""
+    return len(text)
+
+
+def _tokens_to_chars(tokens: int) -> int:
+    return tokens * 4

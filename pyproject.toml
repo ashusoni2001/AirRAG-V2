@@ -1,0 +1,65 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "airrag"
+version = "0.2.0"
+description = "Production Conversational Agent + RAG system with cross-session memory"
+requires-python = ">=3.11"
+
+dependencies = [
+    # Core
+    "numpy>=1.26.0",
+
+    # LLM Providers
+    "openai>=1.0.0",
+    "anthropic>=0.40.0",
+    "llama-cpp-python>=0.3.0",
+
+    # Embeddings (GPU-accelerated)
+    "sentence-transformers>=3.0.0",
+    "torch>=2.0.0",
+
+    # Vector Store
+    "lancedb>=0.6.0",
+
+    # Retrieval
+    "FlashRank>=0.2.0",
+
+    # Chunking
+    "langchain-text-splitters>=0.3.0",
+    "tiktoken>=0.7.0",
+
+    # Document Parsing
+    "docling>=2.0.0",
+
+    # Legacy parsers (kept as fallback)
+    "pdfplumber>=0.11.0",
+    "python-docx>=1.1.0",
+
+    # Utilities
+    "psutil>=6.0",
+    "huggingface_hub>=0.20.0",
+]
+
+[project.optional-dependencies]
+ui = ["gradio>=5.0.0"]
+analytics = ["pandas>=2.0.0"]
+ocr = ["pytesseract>=0.3.0", "Pillow>=10.0.0"]
+api = ["fastapi>=0.110.0", "uvicorn>=0.30.0", "websockets>=12.0"]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "ruff>=0.4.0", "httpx>=0.27.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

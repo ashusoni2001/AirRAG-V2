@@ -1,0 +1,108 @@
+# AirRAG-V2 Configuration
+# ═══════════════════════════════════════════════════════════════════════════
+
+# ─── LLM Provider ─────────────────────────────────────────────────────────
+
+[llm]
+provider = "openai"                # "openai" | "anthropic" | "ollama" | "local"
+
+[llm.openai]
+api_key_env = "OPENAI_API_KEY"     # Read from environment variable
+# base_url = ""                    # Set for vLLM/Modal/Ollama (OpenAI-compatible)
+model = "gpt-4o"
+max_tokens = 4096
+temperature = 0.1
+
+[llm.anthropic]
+api_key_env = "ANTHROPIC_API_KEY"
+model = "claude-sonnet-4-6"
+max_tokens = 4096
+temperature = 0.1
+
+[llm.local]
+model_path = "models/Qwen2.5-7B-Instruct-Q4_K_M.gguf"
+n_ctx = 4096
+n_threads = 4
+n_threads_batch = 4
+n_gpu_layers = -1                  # -1 = auto-detect GPU
+flash_attn = false
+max_gen_tokens = 1024
+temperature = 0.1
+top_p = 0.9
+
+[llm.ollama]
+base_url = "http://localhost:11434"
+model = "llama3.2:1b"
+max_tokens = 4096
+temperature = 0.1
+num_ctx = 8192
+
+# ─── Document Parser ────────────────────────────────────────────────────
+
+[parser]
+backend = "auto"                       # "auto" | "docling" | "pdfplumber" | "marker"
+
+# ─── Embeddings ───────────────────────────────────────────────────────────
+
+[embedder]
+model_name = "BAAI/bge-m3"               # 1024-dim, multilingual, dense+sparse
+device = "auto"                           # "auto" | "cuda" | "cpu" | "mps"
+
+# ─── Retrieval ────────────────────────────────────────────────────────────
+
+[retriever]
+bm25_top_k = 50
+dense_top_k = 50
+rrf_k = 60
+rerank_top_k = 15
+final_top_k = 5
+
+[reranker]
+enabled = true
+model_name = "BAAI/bge-reranker-v2-m3"
+backend = "cross-encoder"             # "cross-encoder" | "flashrank"
+
+[query_expansion]
+enabled = true
+max_variants = 2
+mode = "keyword"
+
+# ─── Chunking ─────────────────────────────────────────────────────────────
+
+[chunk]
+chunk_size = 512                   # tokens (token-counted via tiktoken)
+chunk_overlap = 64                 # tokens overlap between chunks
+min_chunk_length = 50              # tokens — skip chunks shorter than this
+table_rows_per_chunk = 50
+
+# ─── Conversation ─────────────────────────────────────────────────────────
+
+[conversation]
+max_history_turns = 50
+summary_after_turns = 20
+max_agent_iterations = 10
+system_prompt = ""                 # Empty = use built-in default
+
+# ─── Memory ───────────────────────────────────────────────────────────────
+
+[memory]
+enabled = true
+max_memories_per_user = 10000
+similarity_threshold = 0.85
+extraction_enabled = true
+memories_in_context = 5
+extract_every_n_turns = 3
+min_turn_length = 10
+
+# ─── Cache ────────────────────────────────────────────────────────────────
+
+[cache]
+enabled = true
+similarity_threshold = 0.92
+max_entries = 10000
+
+# ─── Storage ──────────────────────────────────────────────────────────────
+
+[storage]
+knowledge_db = "data/knowledge.db"
+state_db = "data/state.db"

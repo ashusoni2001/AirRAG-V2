@@ -1,0 +1,213 @@
+"""Configuration management. TOML file -> validated dataclasses."""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+
+# ── LLM Provider Configs ───────────────────────────────────────────────────
+
+
+@dataclass
+class OpenAIConfig:
+    api_key_env: str = "OPENAI_API_KEY"
+    base_url: str | None = None  # None = official OpenAI; set for vLLM/Modal/Ollama
+    model: str = "gpt-4o"
+    max_tokens: int = 4096
+    temperature: float = 0.1
+
+    @property
+    def api_key(self) -> str:
+        return os.environ.get(self.api_key_env, "")
+
+
+@dataclass
+class AnthropicConfig:
+    api_key_env: str = "ANTHROPIC_API_KEY"
+    model: str = "claude-sonnet-4-6"
+    max_tokens: int = 4096
+    temperature: float = 0.1
+
+    @property
+    def api_key(self) -> str:
+        return os.environ.get(self.api_key_env, "")
+
+
+@dataclass
+class LocalLLMConfig:
+    model_path: str = ""
+    n_ctx: int = 4096
+    n_threads: int = 4
+    n_threads_batch: int = 4
+    n_gpu_layers: int = -1  # -1 = auto-detect, 0 = CPU only, 99 = all GPU
+    flash_attn: bool = False
+    max_gen_tokens: int = 1024
+    temperature: float = 0.1
+    top_p: float = 0.9
+
+
+@dataclass
+class OllamaConfig:
+    base_url: str = "http://localhost:11434"
+    model: str = "llama3.2:1b"
+    # model: str = "qwen3.5:4b"
+    max_tokens: int = 4096
+    temperature: float = 0.1
+    num_ctx: int = 8192  # context window
+
+
+@dataclass
+class LLMConfig:
+    provider: str = "openai"  # "openai" | "anthropic" | "local" | "ollama"
+    openai: OpenAIConfig = field(default_factory=OpenAIConfig)
+    anthropic: AnthropicConfig = field(default_factory=AnthropicConfig)
+    local: LocalLLMConfig = field(default_factory=LocalLLMConfig)
+    ollama: OllamaConfig = field(default_factory=OllamaConfig)
+
+
+# ── RAG Configs (ported from OpenRAG) ──────────────────────────────────────
+
+
+@dataclass
+class EmbedderConfig:
+    model_name: str = "BAAI/bge-m3"
+    device: str = "auto"  # "auto", "cuda", "cpu", "mps"
+    cache_dir: str | None = None
+
+
+@dataclass
+class RetrieverConfig:
+    bm25_top_k: int = 50
+    dense_top_k: int = 50
+    rrf_k: int = 60
+    rerank_top_k: int = 15
+    final_top_k: int = 5
+
+
+@dataclass
+class RerankerConfig:
+    model_name: str = "BAAI/bge-reranker-v2-m3"
+    enabled: bool = True
+    backend: str = "cross-encoder"  # "cross-encoder" | "flashrank"
+
+
+@dataclass
+class ParserConfig:
+    backend: str = "auto"  # "auto" | "docling" | "pdfplumber" | "marker"
+
+
+@dataclass
+class ChunkConfig:
+    chunk_size: int = 512  # tokens
+    chunk_overlap: int = 64  # tokens
+    min_chunk_length: int = 50  # tokens
+    table_rows_per_chunk: int = 50
+
+
+@dataclass
+class QueryExpansionConfig:
+    enabled: bool = True
+    max_variants: int = 2
+    mode: str = "keyword"  # "keyword" or "llm"
+
+
+@dataclass
+class CacheConfig:
+    enabled: bool = True
+    similarity_threshold: float = 0.92
+    max_entries: int = 10000
+
+
+# ── Conversation & Memory Configs ──────────────────────────────────────────
+
+
+@dataclass
+class ConversationConfig:
+    max_history_turns: int = 50
+    summary_after_turns: int = 20
+    max_agent_iterations: int = 10
+    system_prompt: str = ""  # empty = use default
+
+
+@dataclass
+class MemoryConfig:
+    enabled: bool = True
+    max_memories_per_user: int = 10000
+    similarity_threshold: float = 0.85
+    extraction_enabled: bool = True
+    memories_in_context: int = 5
+    extract_every_n_turns: int = 3  # batch extraction
+    min_turn_length: int = 10  # skip trivial turns (word count)
+
+
+# ── Storage Config ─────────────────────────────────────────────────────────
+
+
+@dataclass
+class StorageConfig:
+    knowledge_db: str = "data/knowledge.db"
+    state_db: str = "data/state.db"
+
+
+# ── Top-Level Config ──────────────────────────────────────────────────────
+
+
+@dataclass
+class AirRAGConfig:
+    llm: LLMConfig = field(default_factory=LLMConfig)
+    embedder: EmbedderConfig = field(default_factory=EmbedderConfig)
+    retriever: RetrieverConfig = field(default_factory=RetrieverConfig)
+    reranker: RerankerConfig = field(default_factory=RerankerConfig)
+    parser: ParserConfig = field(default_factory=ParserConfig)
+    chunk: ChunkConfig = field(default_factory=ChunkConfig)
+    query_expansion: QueryExpansionConfig = field(default_factory=QueryExpansionConfig)
+    cache: CacheConfig = field(default_factory=CacheConfig)
+    conversation: ConversationConfig = field(default_factory=ConversationConfig)
+    memory: MemoryConfig = field(default_factory=MemoryConfig)
+    storage: StorageConfig = field(default_factory=StorageConfig)
+
+    @classmethod
+    def from_toml(cls, path: str | Path) -> AirRAGConfig:
+        """Load config from TOML file. Missing keys use defaults."""
+        with open(path, "rb") as f:
+            data = tomllib.load(f)
+
+        config = cls()
+
+        # LLM top-level
+        llm_data = data.get("llm", {})
+        if "provider" in llm_data:
+            config.llm.provider = llm_data["provider"]
+        _merge_section(config.llm.openai, llm_data.get("openai", {}))
+        _merge_section(config.llm.anthropic, llm_data.get("anthropic", {}))
+        _merge_section(config.llm.local, llm_data.get("local", {}))
+        _merge_section(config.llm.ollama, llm_data.get("ollama", {}))
+
+        # Flat sections
+        _merge_section(config.embedder, data.get("embedder", {}))
+        _merge_section(config.retriever, data.get("retriever", {}))
+        _merge_section(config.reranker, data.get("reranker", {}))
+        _merge_section(config.parser, data.get("parser", {}))
+        _merge_section(config.chunk, data.get("chunk", {}))
+        _merge_section(config.query_expansion, data.get("query_expansion", {}))
+        _merge_section(config.cache, data.get("cache", {}))
+        _merge_section(config.conversation, data.get("conversation", {}))
+        _merge_section(config.memory, data.get("memory", {}))
+        _merge_section(config.storage, data.get("storage", {}))
+
+        return config
+
+    @classmethod
+    def default(cls) -> AirRAGConfig:
+        return cls()
+
+
+def _merge_section(target: object, data: dict[str, Any]) -> None:
+    """Merge dict values into a dataclass, ignoring unknown keys."""
+    for key, value in data.items():
+        if hasattr(target, key):
+            setattr(target, key, value)
