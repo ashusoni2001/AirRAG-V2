@@ -1,8 +1,7 @@
 """AirRAG-V2 Gradio Chat UI.
 
-Phase 1: Chat with persistent sessions, provider switching.
-Phase 2: Document upload, source citations, RAG tools.
-Phase 3: Memory indicators.
+Uses ApplicationContext for shared state (no module-level globals).
+Persistent asyncio event loop thread (no asyncio.run() per message).
 """
 
 from __future__ import annotations
@@ -11,6 +10,7 @@ import asyncio
 import logging
 import os
 import sys
+import threading
 from pathlib import Path
 
 # Add src to path
@@ -27,141 +27,64 @@ if _env_path.exists():
 
 import gradio as gr
 
-from airrag.config import AirRAGConfig
-from airrag.conversation.engine import ConversationEngine, EventType
-from airrag.llm.client import LLMClient
-from airrag.store.state_store import StateStore
+from airrag.app import ApplicationContext
+from airrag.conversation.engine import EventType
 
 log = logging.getLogger(__name__)
 
-# ── Global State ───────────────────────────────────────────────────────────
+# ── Persistent Event Loop ────────────────────────────────────────────────
 
-config: AirRAGConfig | None = None
-llm_client: LLMClient | None = None
-state_store: StateStore | None = None
-engine: ConversationEngine | None = None
-knowledge_store = None  # KnowledgeStore (lazy import)
-embedder = None  # FastEmbedEmbedder (lazy import)
-indexer_instance = None  # Indexer (lazy import)
-memory_manager = None  # MemoryManager (lazy import)
+_loop: asyncio.AbstractEventLoop | None = None
+_loop_thread: threading.Thread | None = None
+_loop_lock = threading.Lock()
+
+
+def _get_event_loop() -> asyncio.AbstractEventLoop:
+    """Get or create a persistent event loop running in a background thread."""
+    global _loop, _loop_thread
+    if _loop is not None and _loop.is_running():
+        return _loop
+
+    with _loop_lock:
+        # Double-check after acquiring lock
+        if _loop is not None and _loop.is_running():
+            return _loop
+
+        _loop = asyncio.new_event_loop()
+
+        def _run_loop():
+            asyncio.set_event_loop(_loop)
+            _loop.run_forever()
+
+        _loop_thread = threading.Thread(target=_run_loop, daemon=True, name="airrag-event-loop")
+        _loop_thread.start()
+        log.info("Persistent event loop started on background thread")
+        return _loop
+
+
+def _run_async(coro, timeout: float = 300):
+    """Run a coroutine on the persistent event loop and wait for the result."""
+    loop = _get_event_loop()
+    future = asyncio.run_coroutine_threadsafe(coro, loop)
+    return future.result(timeout=timeout)
+
+
+# ── Application State ────────────────────────────────────────────────────
+
+ctx = ApplicationContext()
 current_session_id: str | None = None
 current_user_id: str = "default_user"
 
 
-# ── Initialization ─────────────────────────────────────────────────────────
-
-
-def _init_knowledge_pipeline():
-    """Initialize the RAG pipeline components (knowledge store, embedder, indexer, tools, memory).
-
-    Safe to call multiple times — heavy resources (embedder, knowledge store) are
-    only created once. Tools and memory manager are re-registered on the current
-    engine every time, so provider switches work correctly.
-    """
-    global knowledge_store, embedder, indexer_instance, memory_manager
-
-    from airrag.conversation.memory import MemoryManager
-    from airrag.index.embedder import create_embedder
-    from airrag.index.indexer import Indexer
-    from airrag.store.knowledge_store import KnowledgeStore
-    from airrag.tools.analyze import create_analyze_tool
-    from airrag.tools.clarify import create_clarify_tool
-    from airrag.tools.memory_recall import create_memory_recall_tool
-    from airrag.tools.rag_search import RAGSearchPipeline, create_rag_search_tool
-
-    # Heavy resources — only create once
-    if knowledge_store is None:
-        knowledge_store = KnowledgeStore(config.storage.knowledge_db)
-
-        embedder = create_embedder(
-            model_name=config.embedder.model_name,
-            device=config.embedder.device,
-            cache_dir=config.embedder.cache_dir,
-        )
-
-        knowledge_store.connect(embedding_dim=embedder.dimension)
-        indexer_instance = Indexer(config, knowledge_store, embedder)
-
-        log.info(f"RAG pipeline initialized. Embedder dim={embedder.dimension}")
-        doc_count = len(knowledge_store.list_documents())
-        chunk_count = knowledge_store.count_chunks()
-        log.info(f"Knowledge base: {doc_count} documents, {chunk_count} chunks")
-
-    # Memory manager — recreate on provider switch (needs current llm_client)
-    memory_manager = MemoryManager(
-        config=config.memory,
-        state_store=state_store,
-        embedder=embedder,
-        llm=llm_client,
-    )
-    engine._memory_manager = memory_manager
-
-    # Register tools on current engine (always, even on provider switch)
-    # Share ONE pipeline between rag_search and analyze_data (single reranker on GPU)
-    shared_pipeline = RAGSearchPipeline(config, knowledge_store, embedder)
-    rag_tool = create_rag_search_tool(config, knowledge_store, embedder, pipeline=shared_pipeline)
-    analyze_tool = create_analyze_tool(config, knowledge_store, embedder, pipeline=shared_pipeline)
-    memory_tool = create_memory_recall_tool(memory_manager, current_user_id)
-    clarify_tool = create_clarify_tool()
-
-    engine.register_tool(rag_tool)
-    engine.register_tool(analyze_tool)
-    engine.register_tool(memory_tool)
-    engine.register_tool(clarify_tool)
-
-    mem_count = state_store.count_memories(current_user_id)
-    log.info(f"Memories: {mem_count} active for user {current_user_id}")
-
-
-async def initialize_system(provider: str) -> str:
-    """Initialize or reinitialize with a given provider."""
-    global config, llm_client, state_store, engine
-
-    config_path = Path(__file__).parent.parent / "airrag.toml"
-    if config_path.exists():
-        config = AirRAGConfig.from_toml(config_path)
-    else:
-        config = AirRAGConfig.default()
-
-    config.llm.provider = provider
-
-    # Shutdown existing client
-    if llm_client:
-        await llm_client.shutdown()
-
-    # State store (persistent)
-    if not state_store:
-        state_store = StateStore(config.storage.state_db)
-        state_store.connect()
-
-    # LLM client
-    llm_client = LLMClient(config)
-    await llm_client.initialize()
-
-    # Conversation engine
-    engine = ConversationEngine(config, llm_client, state_store)
-
-    # Initialize RAG pipeline + register tools
-    _init_knowledge_pipeline()
-
-    tools_str = ", ".join(t.name for t in engine.available_tools) or "none"
-    docs = knowledge_store.list_documents() if knowledge_store else []
-    chunks = knowledge_store.count_chunks() if knowledge_store else 0
-
-    status = (
-        f"Provider: {provider} / {llm_client.model_id}\n"
-        f"{llm_client.capabilities.summary()}\n"
-        f"Tools: {tools_str}\n"
-        f"Knowledge base: {len(docs)} docs, {chunks} chunks"
-    )
-    return status
+# ── Initialization ───────────────────────────────────────────────────────
 
 
 def sync_initialize(provider: str) -> str:
-    import concurrent.futures
+    """Initialize the system with the given provider."""
     try:
-        with concurrent.futures.ThreadPoolExecutor() as pool:
-            return pool.submit(asyncio.run, initialize_system(provider)).result()
+        config_path = Path(__file__).parent.parent / "airrag.toml"
+        status = _run_async(ctx.initialize(provider, config_path))
+        return status
     except Exception as e:
         error_msg = str(e)
         log.error(f"Initialize failed: {e}", exc_info=True)
@@ -173,14 +96,14 @@ def sync_initialize(provider: str) -> str:
             return f"FAILED: {type(e).__name__}: {error_msg}"
 
 
-# ── Document Upload ────────────────────────────────────────────────────────
+# ── Document Upload ──────────────────────────────────────────────────────
 
 
 def upload_document(
     file, parser_backend: str = "Auto-Select", parser_quality: str = "Standard",
 ) -> str:
     """Handle document upload and indexing."""
-    if not indexer_instance:
+    if not ctx.indexer:
         return "System not initialized. Click Initialize first."
 
     if file is None:
@@ -195,7 +118,6 @@ def upload_document(
     }
     backend = backend_map.get(parser_backend, "auto")
 
-    # Map UI label to quality value
     quality_map = {
         "Fast (text + tables only)": "fast",
         "Standard (+ OCR)": "standard",
@@ -212,7 +134,7 @@ def upload_document(
         if file_path.stat().st_size == 0:
             return "Error: File is empty (0 bytes)."
 
-        doc = indexer_instance.index_document(
+        doc = ctx.indexer.index_document(
             file_path, parser_backend=backend, parser_quality=quality,
         )
 
@@ -236,10 +158,9 @@ def upload_document(
 
 
 def get_doc_list() -> str:
-    """Get formatted document list."""
-    if not knowledge_store:
+    if not ctx.knowledge_store:
         return "No documents indexed."
-    docs = knowledge_store.list_documents()
+    docs = ctx.knowledge_store.list_documents()
     if not docs:
         return "No documents indexed."
     lines = []
@@ -248,17 +169,16 @@ def get_doc_list() -> str:
     return "\n".join(lines)
 
 
-# ── Memory Indicator ──────────────────────────────────────────────────────
+# ── Memory Indicator ─────────────────────────────────────────────────────
 
 
 def get_memory_info() -> str:
-    """Get formatted memory status for the UI."""
-    if not state_store:
+    if not ctx.state_store:
         return "Memory: not initialized"
-    count = state_store.count_memories(current_user_id)
+    count = ctx.state_store.count_memories(current_user_id)
     if count == 0:
         return "No memories stored yet."
-    memories = state_store.get_memories(current_user_id, active_only=True, limit=10)
+    memories = ctx.state_store.get_memories(current_user_id, active_only=True, limit=10)
     lines = [f"**{count} active memories:**"]
     for m in memories:
         lines.append(f"- [{m.category}] {m.fact}")
@@ -267,27 +187,27 @@ def get_memory_info() -> str:
     return "\n".join(lines)
 
 
-# ── Chat Handler ───────────────────────────────────────────────────────────
+# ── Chat Handler ─────────────────────────────────────────────────────────
 
 
-async def async_chat(message: str, history: list[dict]) -> str:
+async def _async_chat(message: str) -> str:
     global current_session_id
 
-    if not engine:
+    if not ctx.engine:
         return "System not initialized. Select a provider and click Initialize."
 
     if not message or not message.strip():
         return "Please enter a message."
 
     if not current_session_id:
-        session = state_store.create_session(current_user_id)
+        session = ctx.state_store.create_session(current_user_id)
         current_session_id = session.session_id
 
     full_response = ""
     tool_info = []
 
     try:
-        async for event in engine.run_turn(
+        async for event in ctx.engine.run_turn(
             session_id=current_session_id,
             user_id=current_user_id,
             user_message=message,
@@ -302,20 +222,18 @@ async def async_chat(message: str, history: list[dict]) -> str:
     except Exception as e:
         error_type = type(e).__name__
         log.error(f"Chat error: {error_type}: {e}")
-        # User-friendly error messages
         error_msg = str(e)
         if "401" in error_msg or "authentication" in error_msg.lower() or "api_key" in error_msg.lower():
-            return f"**Authentication error:** Invalid API key for the selected provider. Check your `.env` file."
+            return "**Authentication error:** Invalid API key for the selected provider. Check your `.env` file."
         elif "connection" in error_msg.lower() or "connect" in error_msg.lower():
-            return f"**Connection error:** Cannot reach the LLM provider. Is it running?"
+            return "**Connection error:** Cannot reach the LLM provider. Is it running?"
         elif "rate_limit" in error_msg.lower() or "429" in error_msg:
-            return f"**Rate limited:** Too many requests. Wait a moment and try again."
+            return "**Rate limited:** Too many requests. Wait a moment and try again."
         elif "timeout" in error_msg.lower():
-            return f"**Timeout:** The LLM took too long to respond. Try a shorter query."
+            return "**Timeout:** The LLM took too long to respond. Try a shorter query."
         else:
             return f"**Error ({error_type}):** {error_msg}"
 
-    # Prepend tool usage info if tools were called
     if tool_info:
         tool_header = "**Tools used:** " + " → ".join(tool_info) + "\n\n---\n\n"
         full_response = tool_header + full_response
@@ -324,9 +242,7 @@ async def async_chat(message: str, history: list[dict]) -> str:
 
 
 def chat_handler(message: str, history: list[dict]) -> list[dict]:
-    import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor() as pool:
-        response = pool.submit(asyncio.run, async_chat(message, history)).result()
+    response = _run_async(_async_chat(message))
 
     history = history or []
     history.append({"role": "user", "content": message})
@@ -334,13 +250,13 @@ def chat_handler(message: str, history: list[dict]) -> list[dict]:
     return history
 
 
-# ── Session Management ─────────────────────────────────────────────────────
+# ── Session Management ───────────────────────────────────────────────────
 
 
 def new_session() -> tuple[list, str]:
     global current_session_id
-    if state_store:
-        session = state_store.create_session(current_user_id)
+    if ctx.state_store:
+        session = ctx.state_store.create_session(current_user_id)
         current_session_id = session.session_id
     else:
         current_session_id = None
@@ -349,11 +265,11 @@ def new_session() -> tuple[list, str]:
 
 def load_session(session_id: str) -> tuple[list, str]:
     global current_session_id
-    if not state_store or not session_id:
+    if not ctx.state_store or not session_id:
         return [], get_session_list()
 
     current_session_id = session_id.strip()
-    turns = state_store.get_turns(session_id.strip())
+    turns = ctx.state_store.get_turns(session_id.strip())
 
     history = []
     for t in turns:
@@ -364,9 +280,9 @@ def load_session(session_id: str) -> tuple[list, str]:
 
 
 def get_session_list() -> str:
-    if not state_store:
+    if not ctx.state_store:
         return "No sessions yet."
-    sessions = state_store.list_sessions(current_user_id, limit=20)
+    sessions = ctx.state_store.list_sessions(current_user_id, limit=20)
     if not sessions:
         return "No sessions yet."
     lines = []
@@ -379,13 +295,13 @@ def get_session_list() -> str:
 
 def delete_current_session() -> tuple[list, str]:
     global current_session_id
-    if state_store and current_session_id:
-        state_store.delete_session(current_session_id)
+    if ctx.state_store and current_session_id:
+        ctx.state_store.delete_session(current_session_id)
         current_session_id = None
     return [], get_session_list()
 
 
-# ── Build UI ───────────────────────────────────────────────────────────────
+# ── Build UI ─────────────────────────────────────────────────────────────
 
 
 def build_ui() -> gr.Blocks:
@@ -506,7 +422,7 @@ def build_ui() -> gr.Blocks:
     return app
 
 
-# ── Main ───────────────────────────────────────────────────────────────────
+# ── Main ─────────────────────────────────────────────────────────────────
 
 
 def main():

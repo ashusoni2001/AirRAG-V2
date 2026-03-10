@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import re
 import sqlite3
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,8 @@ class KnowledgeStore:
         self._lance_db = None  # lancedb.DBConnection
         self._chunks_table = None  # lancedb.Table
         self._embedding_dim: int | None = None
+        self._write_lock = threading.Lock()
+        self._pending_chunks: dict = {}
 
     def connect(self, embedding_dim: int = 1024) -> None:
         import lancedb
@@ -52,6 +55,9 @@ class KnowledgeStore:
         log.info(f"KnowledgeStore connected: sqlite={self.db_path}, lance={lance_dir}")
 
     def close(self) -> None:
+        if self._pending_chunks:
+            log.warning(f"Closing with {len(self._pending_chunks)} pending chunks (embeddings never inserted)")
+        self._pending_chunks.clear()
         if self._sqlite_conn:
             self._sqlite_conn.close()
             self._sqlite_conn = None
@@ -138,19 +144,21 @@ class KnowledgeStore:
         file_path: str | None = None, file_hash: str | None = None,
         collection: str = "default",
     ) -> int:
-        cur = self.conn.execute(
-            "INSERT INTO documents (filename, file_type, file_path, num_pages, "
-            "size_bytes, file_hash, collection) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (filename, file_type, file_path, num_pages, size_bytes, file_hash, collection),
-        )
-        self.conn.commit()
-        return cur.lastrowid
+        with self._write_lock:
+            cur = self.conn.execute(
+                "INSERT INTO documents (filename, file_type, file_path, num_pages, "
+                "size_bytes, file_hash, collection) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (filename, file_type, file_path, num_pages, size_bytes, file_hash, collection),
+            )
+            self.conn.commit()
+            return cur.lastrowid
 
     def update_document_chunks(self, doc_id: int, num_chunks: int) -> None:
-        self.conn.execute(
-            "UPDATE documents SET num_chunks = ? WHERE id = ?", (num_chunks, doc_id)
-        )
-        self.conn.commit()
+        with self._write_lock:
+            self.conn.execute(
+                "UPDATE documents SET num_chunks = ? WHERE id = ?", (num_chunks, doc_id)
+            )
+            self.conn.commit()
 
     def list_documents(self, collection: str | None = None) -> list[Document]:
         if collection:
@@ -188,29 +196,31 @@ class KnowledgeStore:
 
     def delete_collection(self, collection: str) -> int:
         """Delete all documents and chunks in a collection. Returns count deleted."""
-        doc_rows = self.conn.execute(
-            "SELECT id FROM documents WHERE collection = ?", (collection,)
-        ).fetchall()
-        for (doc_id,) in doc_rows:
+        with self._write_lock:
+            doc_rows = self.conn.execute(
+                "SELECT id FROM documents WHERE collection = ?", (collection,)
+            ).fetchall()
+            for (doc_id,) in doc_rows:
+                if self._chunks_table is not None:
+                    try:
+                        self._chunks_table.delete(f"doc_id = {doc_id}")
+                    except Exception as e:
+                        log.warning(f"Failed to delete LanceDB chunks for doc {doc_id}: {e}")
+            self.conn.execute("DELETE FROM documents WHERE collection = ?", (collection,))
+            self.conn.commit()
+            return len(doc_rows)
+
+    def delete_document(self, doc_id: int) -> None:
+        with self._write_lock:
+            # Delete chunks from LanceDB
             if self._chunks_table is not None:
                 try:
                     self._chunks_table.delete(f"doc_id = {doc_id}")
                 except Exception as e:
                     log.warning(f"Failed to delete LanceDB chunks for doc {doc_id}: {e}")
-        self.conn.execute("DELETE FROM documents WHERE collection = ?", (collection,))
-        self.conn.commit()
-        return len(doc_rows)
-
-    def delete_document(self, doc_id: int) -> None:
-        # Delete chunks from LanceDB
-        if self._chunks_table is not None:
-            try:
-                self._chunks_table.delete(f"doc_id = {doc_id}")
-            except Exception as e:
-                log.warning(f"Failed to delete LanceDB chunks for doc {doc_id}: {e}")
-        # Delete from SQLite
-        self.conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
-        self.conn.commit()
+            # Delete from SQLite
+            self.conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
+            self.conn.commit()
 
     # ── Chunk Operations (LanceDB) ──────────────────────────────────────────
 
@@ -221,70 +231,73 @@ class KnowledgeStore:
 
         Embeddings are inserted separately via insert_embeddings().
         """
-        # Ensure chunk_ids table exists
-        self.conn.execute("""
-            CREATE TABLE IF NOT EXISTS chunk_ids (
-                chunk_id INTEGER PRIMARY KEY,
-                doc_id INTEGER NOT NULL
-            )
-        """)
+        with self._write_lock:
+            # Ensure chunk_ids table exists
+            self.conn.execute("""
+                CREATE TABLE IF NOT EXISTS chunk_ids (
+                    chunk_id INTEGER PRIMARY KEY,
+                    doc_id INTEGER NOT NULL
+                )
+            """)
 
-        ids = []
-        row = self.conn.execute(
-            "SELECT COALESCE(MAX(chunk_id), 0) FROM chunk_ids"
-        ).fetchone()
-        next_id = row[0] + 1 if row else 1
+            ids = []
+            row = self.conn.execute(
+                "SELECT COALESCE(MAX(chunk_id), 0) FROM chunk_ids"
+            ).fetchone()
+            next_id = row[0] + 1 if row else 1
 
-        for i, chunk in enumerate(chunks):
-            cid = next_id + i
-            self.conn.execute(
-                "INSERT INTO chunk_ids (chunk_id, doc_id) VALUES (?, ?)",
-                (cid, doc_id),
-            )
-            ids.append(cid)
+            for i, chunk in enumerate(chunks):
+                cid = next_id + i
+                self.conn.execute(
+                    "INSERT INTO chunk_ids (chunk_id, doc_id) VALUES (?, ?)",
+                    (cid, doc_id),
+                )
+                ids.append(cid)
 
-        self.conn.commit()
+            self.conn.commit()
 
-        # Store chunk data (without embeddings) for later pairing
-        self._pending_chunks = getattr(self, '_pending_chunks', {})
-        for cid, chunk in zip(ids, chunks):
-            self._pending_chunks[cid] = (doc_id, chunk, collection)
+            # Store chunk data (without embeddings) for later pairing
+            for cid, chunk in zip(ids, chunks):
+                self._pending_chunks[cid] = (doc_id, chunk, collection)
 
         return ids
 
     def insert_embeddings(self, chunk_ids: list[int], embeddings: np.ndarray) -> None:
         """Insert chunk text + embeddings into LanceDB."""
-        self._ensure_lance_table(embeddings.shape[1])
+        with self._write_lock:
+            self._ensure_lance_table(embeddings.shape[1])
 
-        pending = getattr(self, '_pending_chunks', {})
-        records = []
-        for cid, emb in zip(chunk_ids, embeddings):
-            if cid in pending:
-                entry = pending.pop(cid)
-                # Support both old (doc_id, chunk) and new (doc_id, chunk, collection) tuples
-                if len(entry) == 3:
-                    doc_id, chunk, collection = entry
+            records = []
+            missing = []
+            for cid, emb in zip(chunk_ids, embeddings):
+                if cid in self._pending_chunks:
+                    doc_id, chunk, collection = self._pending_chunks.pop(cid)
+                    records.append({
+                        "chunk_id": cid,
+                        "doc_id": doc_id,
+                        "chunk_type": chunk.chunk_type,
+                        "text": chunk.text,
+                        "source": chunk.source,
+                        "char_offset": chunk.char_offset,
+                        "page_number": chunk.page_number or 0,
+                        "chapter": chunk.chapter or "",
+                        "collection": collection,
+                        "vector": emb.tolist(),
+                    })
                 else:
-                    doc_id, chunk = entry
-                    collection = "default"
-                records.append({
-                    "chunk_id": cid,
-                    "doc_id": doc_id,
-                    "chunk_type": chunk.chunk_type,
-                    "text": chunk.text,
-                    "source": chunk.source,
-                    "char_offset": chunk.char_offset,
-                    "page_number": chunk.page_number or 0,
-                    "chapter": chunk.chapter or "",
-                    "collection": collection,
-                    "vector": emb.tolist(),
-                })
+                    missing.append(cid)
 
-        if records:
-            t0 = time.perf_counter()
-            self._chunks_table.add(records)
-            elapsed = time.perf_counter() - t0
-            log.debug(f"Inserted {len(records)} chunks into LanceDB ({elapsed:.2f}s)")
+            if missing:
+                log.error(
+                    f"insert_embeddings: {len(missing)} chunk IDs not found in _pending_chunks "
+                    f"(first 5: {missing[:5]}). These chunks will have NO vectors!"
+                )
+
+            if records:
+                t0 = time.perf_counter()
+                self._chunks_table.add(records)
+                elapsed = time.perf_counter() - t0
+                log.info(f"Inserted {len(records)} chunks into LanceDB ({elapsed:.2f}s)")
 
     def get_chunk(self, chunk_id: int) -> Chunk | None:
         if self._chunks_table is None:
@@ -341,6 +354,34 @@ class KnowledgeStore:
         except Exception:
             return 0
 
+    def count_chunks_for_doc(self, doc_id: int) -> int:
+        """Count chunks in LanceDB for a specific document."""
+        if self._chunks_table is None:
+            return 0
+        try:
+            results = (
+                self._chunks_table.search()
+                .where(f"doc_id = {int(doc_id)}")
+                .select(["chunk_id"])
+                .limit(1)
+                .to_list()
+            )
+            # If at least one chunk exists, count via filter
+            if not results:
+                return 0
+            # Full count — search with high limit
+            all_results = (
+                self._chunks_table.search()
+                .where(f"doc_id = {int(doc_id)}")
+                .select(["chunk_id"])
+                .limit(100000)
+                .to_list()
+            )
+            return len(all_results)
+        except Exception as e:
+            log.warning(f"count_chunks_for_doc({doc_id}) failed: {e}")
+            return 0
+
     # ── Search Operations (LanceDB Hybrid) ──────────────────────────────────
 
     def search_dense(
@@ -357,7 +398,7 @@ class KnowledgeStore:
                 .metric("cosine")
             )
             if collection:
-                q = q.where(f"collection = '{collection}'")
+                q = q.where(f"collection = '{collection.replace(chr(39), chr(39)*2)}'")
             results = (
                 q.limit(top_k)
                 .select(["chunk_id"])
@@ -384,7 +425,7 @@ class KnowledgeStore:
                 .search(safe_q, query_type="fts")
             )
             if collection:
-                q = q.where(f"collection = '{collection}'")
+                q = q.where(f"collection = '{collection.replace(chr(39), chr(39)*2)}'")
             results = (
                 q.limit(top_k)
                 .select(["chunk_id"])
@@ -395,47 +436,6 @@ class KnowledgeStore:
             # FTS index might not exist yet
             log.debug(f"BM25 search failed (FTS index may need creation): {e}")
             return []
-
-    def search_hybrid(
-        self, query: str, query_embedding: np.ndarray, top_k: int = 50,
-        collection: str | None = None,
-    ) -> list[tuple[int, float]]:
-        """LanceDB hybrid search: vector + FTS combined via RRF.
-
-        Runs both dense vector search and full-text search independently,
-        then fuses results using Reciprocal Rank Fusion (RRF).
-
-        Returns [(chunk_id, score), ...] ranked by combined relevance.
-        """
-        if self._chunks_table is None:
-            return []
-
-        # Run both search modalities
-        dense_results = self.search_dense(query_embedding, top_k=top_k, collection=collection)
-        bm25_ids = self.search_bm25(query, top_k=top_k, collection=collection)
-
-        # If one modality returns nothing, fall back to the other
-        if not dense_results and not bm25_ids:
-            return []
-        if not bm25_ids:
-            return [(cid, 1.0 - dist) for cid, dist in dense_results]
-        if not dense_results:
-            return [(cid, 1.0 / (60 + rank + 1)) for rank, cid in enumerate(bm25_ids)]
-
-        # RRF fusion of both result lists
-        rrf_k = 60
-        scores: dict[int, float] = {}
-
-        # Dense results: use rank order
-        for rank, (cid, _dist) in enumerate(dense_results):
-            scores[cid] = scores.get(cid, 0.0) + 1.0 / (rrf_k + rank + 1)
-
-        # BM25 results: use rank order
-        for rank, cid in enumerate(bm25_ids):
-            scores[cid] = scores.get(cid, 0.0) + 1.0 / (rrf_k + rank + 1)
-
-        fused = sorted(scores.items(), key=lambda x: x[1], reverse=True)
-        return fused[:top_k]
 
     def create_fts_index(self) -> None:
         """Create full-text search index on the text column."""
@@ -483,39 +483,43 @@ class KnowledgeStore:
     ) -> None:
         import struct
         emb_bytes = struct.pack(f"{len(query_embedding)}f", *query_embedding.tolist())
-        self.conn.execute(
-            "INSERT INTO cache (query_text, query_embedding, response, model_id) VALUES (?, ?, ?, ?)",
-            (query_text, emb_bytes, response, model_id),
-        )
-        count = self.conn.execute("SELECT COUNT(*) FROM cache").fetchone()[0]
-        if count > max_entries:
-            excess = count - max_entries
+        with self._write_lock:
             self.conn.execute(
-                "DELETE FROM cache WHERE id IN (SELECT id FROM cache ORDER BY created_at ASC LIMIT ?)",
-                (excess,),
+                "INSERT INTO cache (query_text, query_embedding, response, model_id) VALUES (?, ?, ?, ?)",
+                (query_text, emb_bytes, response, model_id),
             )
-        self.conn.commit()
+            count = self.conn.execute("SELECT COUNT(*) FROM cache").fetchone()[0]
+            if count > max_entries:
+                excess = count - max_entries
+                self.conn.execute(
+                    "DELETE FROM cache WHERE id IN (SELECT id FROM cache ORDER BY created_at ASC LIMIT ?)",
+                    (excess,),
+                )
+            self.conn.commit()
 
     def clear_cache(self, model_id: str | None = None) -> None:
-        if model_id is not None:
-            self.conn.execute("DELETE FROM cache WHERE model_id = ?", (model_id,))
-        else:
-            self.conn.execute("DELETE FROM cache")
-        self.conn.commit()
+        with self._write_lock:
+            if model_id is not None:
+                self.conn.execute("DELETE FROM cache WHERE model_id = ?", (model_id,))
+            else:
+                self.conn.execute("DELETE FROM cache")
+            self.conn.commit()
 
     # ── Utilities ──────────────────────────────────────────────────────────
 
     def drop_all(self) -> None:
         """Drop all data and recreate tables."""
-        self.conn.executescript("""
-            DROP TABLE IF EXISTS cache;
-            DROP TABLE IF EXISTS chunk_ids;
-            DROP TABLE IF EXISTS documents;
-        """)
-        self._create_sqlite_tables()
-        # Recreate LanceDB table
-        existing = self._lance_db.list_tables() if hasattr(self._lance_db, 'list_tables') else self._lance_db.table_names()
-        if self._lance_db and "chunks" in existing:
-            self._lance_db.drop_table("chunks")
-        self._chunks_table = None
-        self._init_lance_table()
+        with self._write_lock:
+            self.conn.executescript("""
+                DROP TABLE IF EXISTS cache;
+                DROP TABLE IF EXISTS chunk_ids;
+                DROP TABLE IF EXISTS documents;
+            """)
+            self._create_sqlite_tables()
+            # Recreate LanceDB table
+            existing = self._lance_db.list_tables() if hasattr(self._lance_db, 'list_tables') else self._lance_db.table_names()
+            if self._lance_db and "chunks" in existing:
+                self._lance_db.drop_table("chunks")
+            self._chunks_table = None
+            self._pending_chunks.clear()
+            self._init_lance_table()

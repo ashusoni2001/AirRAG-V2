@@ -1,7 +1,6 @@
 """FastAPI REST API + WebSocket streaming for AirRAG-V2.
 
-Provides HTTP endpoints for chat, document management, and memory.
-WebSocket endpoint for real-time streaming responses.
+Uses ApplicationContext for shared state (no module-level _state dict).
 
 Usage:
     uvicorn airrag.api.server:app --host 0.0.0.0 --port 8000
@@ -9,9 +8,7 @@ Usage:
 
 from __future__ import annotations
 
-import asyncio
 import logging
-import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
@@ -27,6 +24,7 @@ from airrag.api.models import (
     SessionInfo,
     ToolUsage,
 )
+from airrag.app import ApplicationContext
 
 log = logging.getLogger(__name__)
 
@@ -44,130 +42,40 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ── Global State ──────────────────────────────────────────────────────────
+# ── Application Context ──────────────────────────────────────────────────
 
-_state: dict = {
-    "config": None,
-    "llm_client": None,
-    "state_store": None,
-    "engine": None,
-    "knowledge_store": None,
-    "embedder": None,
-    "indexer": None,
-    "memory_manager": None,
-    "initialized": False,
-}
+ctx = ApplicationContext()
 
 
 def _require_init():
-    if not _state["initialized"]:
+    if not ctx.initialized:
         raise HTTPException(status_code=503, detail="System not initialized. POST /init first.")
 
 
-# ── Initialization ────────────────────────────────────────────────────────
+# ── Initialization ───────────────────────────────────────────────────────
 
 
 @app.post("/init", response_model=InitResponse)
 async def initialize(req: InitRequest):
     """Initialize or reinitialize the system with a given LLM provider."""
-    from airrag.config import AirRAGConfig
-    from airrag.conversation.engine import ConversationEngine
-    from airrag.conversation.memory import MemoryManager
-    from airrag.index.embedder import create_embedder
-    from airrag.index.indexer import Indexer
-    from airrag.llm.client import LLMClient
-    from airrag.store.knowledge_store import KnowledgeStore
-    from airrag.store.state_store import StateStore
-    from airrag.tools.analyze import create_analyze_tool
-    from airrag.tools.clarify import create_clarify_tool
-    from airrag.tools.memory_recall import create_memory_recall_tool
-    from airrag.tools.rag_search import RAGSearchPipeline, create_rag_search_tool
-
-    # Load config
     config_path = Path(__file__).parent.parent.parent.parent / "airrag.toml"
-    if config_path.exists():
-        config = AirRAGConfig.from_toml(config_path)
-    else:
-        config = AirRAGConfig.default()
+    status = await ctx.initialize(req.provider, config_path)
 
-    config.llm.provider = req.provider
-
-    # Shutdown existing
-    if _state["llm_client"]:
-        await _state["llm_client"].shutdown()
-
-    # State store
-    if not _state["state_store"]:
-        state_store = StateStore(config.storage.state_db)
-        state_store.connect()
-        _state["state_store"] = state_store
-
-    state_store = _state["state_store"]
-
-    # LLM client
-    llm_client = LLMClient(config)
-    await llm_client.initialize()
-
-    # Engine
-    engine = ConversationEngine(config, llm_client, state_store)
-
-    # Knowledge pipeline
-    knowledge_store = KnowledgeStore(config.storage.knowledge_db)
-    embedder = create_embedder(
-        model_name=config.embedder.model_name,
-        device=config.embedder.device,
-        cache_dir=config.embedder.cache_dir,
-    )
-    knowledge_store.connect(embedding_dim=embedder.dimension)
-    indexer = Indexer(config, knowledge_store, embedder)
-
-    # Memory
-    memory_manager = MemoryManager(
-        config=config.memory,
-        state_store=state_store,
-        embedder=embedder,
-        llm=llm_client,
-    )
-    engine._memory_manager = memory_manager
-
-    # Register tools (share ONE pipeline to avoid loading reranker twice)
-    shared_pipeline = RAGSearchPipeline(config, knowledge_store, embedder)
-    for tool in [
-        create_rag_search_tool(config, knowledge_store, embedder, pipeline=shared_pipeline),
-        create_analyze_tool(config, knowledge_store, embedder, pipeline=shared_pipeline),
-        create_memory_recall_tool(memory_manager, "default_user"),
-        create_clarify_tool(),
-    ]:
-        engine.register_tool(tool)
-
-    # Store state
-    _state.update({
-        "config": config,
-        "llm_client": llm_client,
-        "state_store": state_store,
-        "engine": engine,
-        "knowledge_store": knowledge_store,
-        "embedder": embedder,
-        "indexer": indexer,
-        "memory_manager": memory_manager,
-        "initialized": True,
-    })
-
-    docs = knowledge_store.list_documents()
-    tools = [t.name for t in engine.available_tools]
+    docs = ctx.knowledge_store.list_documents()
+    tools = [t.name for t in ctx.engine.available_tools]
 
     return InitResponse(
         status="ok",
         provider=req.provider,
-        model=llm_client.model_id,
-        capabilities=llm_client.capabilities.summary(),
+        model=ctx.llm_client.model_id,
+        capabilities=ctx.llm_client.capabilities.summary(),
         tools=tools,
         documents=len(docs),
-        chunks=knowledge_store.count_chunks(),
+        chunks=ctx.knowledge_store.count_chunks(),
     )
 
 
-# ── Chat ──────────────────────────────────────────────────────────────────
+# ── Chat ─────────────────────────────────────────────────────────────────
 
 
 @app.post("/chat", response_model=ChatResponse)
@@ -175,13 +83,11 @@ async def chat(req: ChatRequest):
     """Send a message and get a response (non-streaming)."""
     _require_init()
 
-    engine = _state["engine"]
-    state_store = _state["state_store"]
     session_id = req.session_id
     user_id = req.user_id or "default_user"
 
     if not session_id:
-        session = state_store.create_session(user_id)
+        session = ctx.state_store.create_session(user_id)
         session_id = session.session_id
 
     from airrag.conversation.engine import EventType
@@ -189,7 +95,7 @@ async def chat(req: ChatRequest):
     full_response = ""
     tools_used = []
 
-    async for event in engine.run_turn(
+    async for event in ctx.engine.run_turn(
         session_id=session_id,
         user_id=user_id,
         user_message=req.message,
@@ -210,31 +116,18 @@ async def chat(req: ChatRequest):
     )
 
 
-# ── WebSocket Streaming ──────────────────────────────────────────────────
+# ── WebSocket Streaming ─────────────────────────────────────────────────
 
 
 @app.websocket("/ws/chat")
 async def websocket_chat(ws: WebSocket):
-    """WebSocket endpoint for streaming chat responses.
-
-    Protocol:
-        Client sends: {"message": "...", "session_id": "...", "user_id": "..."}
-        Server streams:
-            {"type": "token", "data": "..."}
-            {"type": "tool_call", "data": {...}}
-            {"type": "tool_result", "data": {...}}
-            {"type": "response", "data": "..."}
-            {"type": "done"}
-    """
+    """WebSocket endpoint for streaming chat responses."""
     await ws.accept()
 
-    if not _state["initialized"]:
+    if not ctx.initialized:
         await ws.send_json({"type": "error", "data": "System not initialized"})
         await ws.close()
         return
-
-    engine = _state["engine"]
-    state_store = _state["state_store"]
 
     try:
         while True:
@@ -248,13 +141,13 @@ async def websocket_chat(ws: WebSocket):
                 continue
 
             if not session_id:
-                session = state_store.create_session(user_id)
+                session = ctx.state_store.create_session(user_id)
                 session_id = session.session_id
                 await ws.send_json({"type": "session", "data": session_id})
 
             from airrag.conversation.engine import EventType
 
-            async for event in engine.run_turn(
+            async for event in ctx.engine.run_turn(
                 session_id=session_id,
                 user_id=user_id,
                 user_message=message,
@@ -276,7 +169,7 @@ async def websocket_chat(ws: WebSocket):
             pass
 
 
-# ── Documents ─────────────────────────────────────────────────────────────
+# ── Documents ────────────────────────────────────────────────────────────
 
 
 @app.post("/documents/upload", response_model=DocumentInfo)
@@ -286,27 +179,19 @@ async def upload_document(
     parser_quality: str = "standard",
     collection: str | None = None,
 ):
-    """Upload and index a document.
-
-    Args:
-        parser_backend: "auto" | "docling" | "pdfplumber" | "marker"
-        parser_quality: "fast" | "standard" | "full" (Docling only)
-    """
+    """Upload and index a document."""
     _require_init()
 
-    import tempfile
     import shutil
+    import tempfile
 
-    indexer = _state["indexer"]
-
-    # Save uploaded file to temp location
     suffix = Path(file.filename).suffix
     with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
         shutil.copyfileobj(file.file, tmp)
         tmp_path = Path(tmp.name)
 
     try:
-        doc = indexer.index_document(
+        doc = ctx.indexer.index_document(
             tmp_path, parser_backend=parser_backend, parser_quality=parser_quality,
         )
         return DocumentInfo(
@@ -326,7 +211,7 @@ async def upload_document(
 async def list_documents():
     """List all indexed documents."""
     _require_init()
-    docs = _state["knowledge_store"].list_documents()
+    docs = ctx.knowledge_store.list_documents()
     return [
         DocumentInfo(
             id=d.id,
@@ -340,14 +225,14 @@ async def list_documents():
     ]
 
 
-# ── Sessions ──────────────────────────────────────────────────────────────
+# ── Sessions ─────────────────────────────────────────────────────────────
 
 
 @app.get("/sessions", response_model=list[SessionInfo])
 async def list_sessions(user_id: str = "default_user", limit: int = 20):
     """List recent sessions."""
     _require_init()
-    sessions = _state["state_store"].list_sessions(user_id, limit=limit)
+    sessions = ctx.state_store.list_sessions(user_id, limit=limit)
     return [
         SessionInfo(
             session_id=s.session_id,
@@ -362,7 +247,7 @@ async def list_sessions(user_id: str = "default_user", limit: int = 20):
 async def create_session(user_id: str = "default_user"):
     """Create a new session."""
     _require_init()
-    session = _state["state_store"].create_session(user_id)
+    session = ctx.state_store.create_session(user_id)
     return SessionInfo(
         session_id=session.session_id,
         title="",
@@ -374,18 +259,18 @@ async def create_session(user_id: str = "default_user"):
 async def delete_session(session_id: str):
     """Delete a session."""
     _require_init()
-    _state["state_store"].delete_session(session_id)
+    ctx.state_store.delete_session(session_id)
     return {"status": "deleted"}
 
 
-# ── Memory ────────────────────────────────────────────────────────────────
+# ── Memory ───────────────────────────────────────────────────────────────
 
 
 @app.get("/memories", response_model=list[MemoryInfo])
 async def list_memories(user_id: str = "default_user", limit: int = 20):
     """List active memories for a user."""
     _require_init()
-    memories = _state["state_store"].get_memories(user_id, active_only=True, limit=limit)
+    memories = ctx.state_store.get_memories(user_id, active_only=True, limit=limit)
     return [
         MemoryInfo(
             memory_id=m.memory_id,
@@ -398,13 +283,13 @@ async def list_memories(user_id: str = "default_user", limit: int = 20):
     ]
 
 
-# ── Health ────────────────────────────────────────────────────────────────
+# ── Health ───────────────────────────────────────────────────────────────
 
 
 @app.get("/health")
 async def health():
     """Health check."""
     return {
-        "status": "ok" if _state["initialized"] else "not_initialized",
-        "provider": _state["llm_client"].provider if _state["llm_client"] else None,
+        "status": "ok" if ctx.initialized else "not_initialized",
+        "provider": ctx.llm_client.provider if ctx.llm_client else None,
     }

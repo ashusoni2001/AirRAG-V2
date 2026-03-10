@@ -153,16 +153,6 @@ class TestSearchOperations:
         results = store.search_bm25("!@#$%^&*()")
         assert results == []
 
-    def test_hybrid_search_empty_store(self, store, sample_embedding):
-        results = store.search_hybrid("test", sample_embedding)
-        assert results == []
-
-    def test_hybrid_search(self, store_with_doc, sample_embeddings):
-        store, _, _ = store_with_doc
-        # Create FTS index first
-        store.create_fts_index()
-        results = store.search_hybrid("machine learning", sample_embeddings[1])
-        assert isinstance(results, list)
 
 
 class TestCacheOperations:

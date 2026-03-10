@@ -149,16 +149,25 @@ class ConversationEngine:
             tool_defs = [t.to_openai_dict() for t in self._tools.values()]
 
         # ReAct loop
-        max_iterations = self._config.conversation.max_agent_iterations
+        max_iterations = max(1, self._config.conversation.max_agent_iterations)
         final_response = ""
+        response = None
 
         for iteration in range(max_iterations):
-            log.debug(f"Agent loop iteration {iteration + 1}/{max_iterations}")
+            log.info(f"Agent iteration {iteration + 1}/{max_iterations} — sending {len(messages)} messages to LLM")
 
             response = await self._llm.chat(messages, tools=tool_defs)
 
+            log.info(
+                f"LLM response: {response.prompt_tokens}pt/{response.completion_tokens}ct, "
+                f"tool_calls={len(response.tool_calls) if response.tool_calls else 0}, "
+                f"content_len={len(response.content) if response.content else 0}"
+            )
+
             if response.tool_calls:
                 # LLM wants to use tools
+                for tc in response.tool_calls:
+                    log.info(f"Tool call: {tc.name}({json.dumps(tc.arguments)[:120]})")
                 yield TurnEvent(type=EventType.TOOL_CALL, data=[
                     {"name": tc.name, "arguments": tc.arguments} for tc in response.tool_calls
                 ])
@@ -196,7 +205,7 @@ class ConversationEngine:
         else:
             # Max iterations reached
             if not final_response:
-                final_response = response.content or "I've reached my reasoning limit for this query. Here's what I found so far."
+                final_response = (response.content if response else "") or "I've reached my reasoning limit for this query. Here's what I found so far."
                 yield TurnEvent(type=EventType.RESPONSE, data=final_response)
 
         # Save assistant response
@@ -214,9 +223,10 @@ class ConversationEngine:
 
         # Background memory extraction (Phase 3)
         if self._memory_manager:
-            asyncio.create_task(
+            task = asyncio.create_task(
                 self._memory_manager.maybe_extract_memories(session_id, user_id)
             )
+            task.add_done_callback(self._on_memory_task_done)
 
     async def run_turn_stream(
         self,
@@ -261,8 +271,9 @@ class ConversationEngine:
         if self._tools and self._llm.capabilities.tool_use:
             tool_defs = [t.to_openai_dict() for t in self._tools.values()]
 
-        max_iterations = self._config.conversation.max_agent_iterations
+        max_iterations = max(1, self._config.conversation.max_agent_iterations)
         final_response = ""
+        response = None
 
         for iteration in range(max_iterations):
             # First: non-streaming call to check for tool use
@@ -301,7 +312,7 @@ class ConversationEngine:
                 break
         else:
             if not final_response:
-                final_response = response.content or "Reached reasoning limit."
+                final_response = (response.content if response else "") or "Reached reasoning limit."
                 yield TurnEvent(type=EventType.RESPONSE, data=final_response)
 
         self._state_store.add_turn(session_id, "assistant", final_response)
@@ -314,9 +325,10 @@ class ConversationEngine:
 
         # Background memory extraction (Phase 3)
         if self._memory_manager:
-            asyncio.create_task(
+            task = asyncio.create_task(
                 self._memory_manager.maybe_extract_memories(session_id, user_id)
             )
+            task.add_done_callback(self._on_memory_task_done)
 
     # ── Self-Reflection ─────────────────────────────────────────────────────
 
@@ -358,17 +370,35 @@ class ConversationEngine:
             "the information, say so clearly and suggest what the user could try."
         ).format(user_question[:200])
 
+    @staticmethod
+    def _on_memory_task_done(task: asyncio.Task) -> None:
+        """Log exceptions from background memory extraction tasks."""
+        if task.cancelled():
+            return
+        exc = task.exception()
+        if exc:
+            log.error(f"Background memory extraction failed: {exc}", exc_info=exc)
+
     # ── Tool Execution ─────────────────────────────────────────────────────
 
     async def _execute_tool(self, tool_call: ToolCall) -> str:
         """Execute a tool call and return its result as a string."""
+        import time
         tool = self._tools.get(tool_call.name)
         if not tool:
+            log.warning(f"Unknown tool requested: '{tool_call.name}'")
             return f"Error: Unknown tool '{tool_call.name}'"
 
         try:
+            t0 = time.perf_counter()
             result = await tool.handler(**tool_call.arguments)
-            return str(result)
+            elapsed = time.perf_counter() - t0
+            result_str = str(result)
+            log.info(
+                f"Tool '{tool_call.name}' completed in {elapsed:.2f}s, "
+                f"result_len={len(result_str)}"
+            )
+            return result_str
         except Exception as e:
-            log.error(f"Tool '{tool_call.name}' failed: {e}")
+            log.error(f"Tool '{tool_call.name}' failed: {e}", exc_info=True)
             return f"Error executing {tool_call.name}: {str(e)}"

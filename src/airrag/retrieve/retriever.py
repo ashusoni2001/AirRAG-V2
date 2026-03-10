@@ -25,15 +25,23 @@ class HybridRetriever:
     ) -> list[RetrievedChunk]:
         top_k = top_k or self._config.rerank_top_k
 
+        log.info(f"Retriever: query='{query[:80]}', top_k={top_k}")
+
         bm25_ids = self._store.search_bm25(query, self._config.bm25_top_k)
         dense_results = self._store.search_dense(query_embedding, self._config.dense_top_k)
         dense_ids = [cid for cid, _ in dense_results]
 
-        log.debug(f"BM25: {len(bm25_ids)} results, Dense: {len(dense_ids)} results")
+        log.info(f"Retriever: BM25={len(bm25_ids)} hits, Dense={len(dense_ids)} hits")
+
+        # Log overlap between BM25 and dense
+        overlap = set(bm25_ids) & set(dense_ids)
+        if overlap:
+            log.info(f"Retriever: {len(overlap)} chunks found by BOTH BM25 and dense")
 
         fused = self._rrf_fusion([bm25_ids, dense_ids], k=self._config.rrf_k)
-        top_ids = [doc_id for doc_id, _ in fused[:top_k]]
+        log.info(f"Retriever: RRF fusion produced {len(fused)} candidates (top_k={top_k})")
 
+        top_ids = [doc_id for doc_id, _ in fused[:top_k]]
         chunk_map = self._store.get_chunks(top_ids)
 
         results = []
@@ -42,6 +50,16 @@ class HybridRetriever:
                 results.append(
                     RetrievedChunk(chunk=chunk_map[doc_id], score=score, rank=rank)
                 )
+
+        if results:
+            log.info(
+                f"Retriever: returning {len(results)} chunks, "
+                f"top score={results[0].score:.4f}, "
+                f"top source='{results[0].chunk.source}' p{results[0].chunk.page_number}"
+            )
+        else:
+            log.warning(f"Retriever: 0 chunks returned for query='{query[:80]}'")
+
         return results
 
     @staticmethod

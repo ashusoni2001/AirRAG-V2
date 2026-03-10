@@ -64,7 +64,7 @@ class TestTrimToBudget:
         messages = [
             Message(role=Role.USER, content="Short message"),
         ]
-        result = _trim_to_budget(messages, max_chars=10000)
+        result = _trim_to_budget(messages, max_tokens=10000)
         assert len(result) == 1
 
     def test_over_budget_trims_oldest(self):
@@ -73,21 +73,22 @@ class TestTrimToBudget:
             Message(role=Role.ASSISTANT, content="B" * 100),
             Message(role=Role.USER, content="C" * 100),
         ]
-        result = _trim_to_budget(messages, max_chars=250)
+        # Each repeated-char string is ~13 tokens; budget of 25 forces trimming
+        result = _trim_to_budget(messages, max_tokens=25)
         assert len(result) < 3
         # Should keep newest messages
         assert result[-1].content == "C" * 100
 
     def test_zero_budget_returns_empty(self):
         messages = [Message(role=Role.USER, content="test")]
-        result = _trim_to_budget(messages, max_chars=0)
+        result = _trim_to_budget(messages, max_tokens=0)
         assert result == []
 
     def test_negative_budget_returns_empty(self):
         messages = [Message(role=Role.USER, content="test")]
-        result = _trim_to_budget(messages, max_chars=-100)
+        result = _trim_to_budget(messages, max_tokens=-100)
         assert result == []
 
     def test_empty_messages(self):
-        result = _trim_to_budget([], max_chars=10000)
+        result = _trim_to_budget([], max_tokens=10000)
         assert result == []

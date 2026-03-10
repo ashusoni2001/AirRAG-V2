@@ -129,7 +129,10 @@ def chunk_pages(
     text_buffer = ""
     text_page_boundaries: list[tuple[int, int]] = []
 
-    for page in page_data:
+    total_pages = len(page_data)
+    for i, page in enumerate(page_data):
+        if (i + 1) % 50 == 0 or i == 0:
+            log.info(f"Chunking: processed {i+1}/{total_pages} pages, {len(all_chunks)} chunks so far...")
         text = page.text
         page_num = page.page_number
         chapter = _find_chapter(page_num, chapter_map)
@@ -196,6 +199,7 @@ def chunk_pages(
                 char_offset=pos, page_number=page_num, chapter=chapter,
             ))
 
+    log.info(f"Chunking complete: {total_pages} pages → {len(all_chunks)} chunks")
     return all_chunks
 
 

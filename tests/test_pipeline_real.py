@@ -164,37 +164,44 @@ class TestSharedPipeline:
         assert rag_tool.name == "rag_search"
         assert analyze_tool.name == "analyze_data"
 
-    def test_ui_wiring_shares_pipeline(self):
-        """The UI's _init_knowledge_pipeline must create ONE shared pipeline."""
-        import ast
-
+    def test_ui_uses_application_context(self):
+        """The UI must use ApplicationContext (shared pipeline lives there)."""
         ui_path = Path(__file__).parent.parent / "ui" / "app.py"
         source = ui_path.read_text()
 
-        # Must have shared_pipeline = RAGSearchPipeline(...)
-        assert "shared_pipeline" in source, (
-            "ui/app.py must create a shared_pipeline variable"
+        assert "ApplicationContext" in source, (
+            "ui/app.py must use ApplicationContext"
         )
-        # Must pass pipeline= to both tool creators
-        assert "pipeline=shared_pipeline" in source, (
-            "ui/app.py must pass pipeline=shared_pipeline to tool creators"
-        )
-        # Count occurrences — should appear at least twice (rag + analyze)
-        count = source.count("pipeline=shared_pipeline")
-        assert count >= 2, (
-            f"Expected pipeline=shared_pipeline at least 2 times, found {count}"
+        assert "ctx = ApplicationContext()" in source, (
+            "ui/app.py must create a ctx instance"
         )
 
-    def test_api_wiring_shares_pipeline(self):
-        """The API server must also share one pipeline."""
+    def test_api_uses_application_context(self):
+        """The API server must use ApplicationContext (shared pipeline lives there)."""
         api_path = Path(__file__).parent.parent / "src" / "airrag" / "api" / "server.py"
         source = api_path.read_text()
 
-        assert "shared_pipeline" in source, (
-            "api/server.py must create a shared_pipeline variable"
+        assert "ApplicationContext" in source, (
+            "api/server.py must use ApplicationContext"
         )
-        assert "pipeline=shared_pipeline" in source, (
-            "api/server.py must pass pipeline=shared_pipeline to tool creators"
+        assert "ctx = ApplicationContext()" in source, (
+            "api/server.py must create a ctx instance"
+        )
+
+    def test_app_context_shares_pipeline(self):
+        """ApplicationContext must create shared pipeline for both tools."""
+        app_path = Path(__file__).parent.parent / "src" / "airrag" / "app.py"
+        source = app_path.read_text()
+
+        assert "self._rag_pipeline" in source, (
+            "ApplicationContext must store _rag_pipeline"
+        )
+        assert "pipeline=self._rag_pipeline" in source, (
+            "ApplicationContext must pass pipeline= to tool creators"
+        )
+        count = source.count("pipeline=self._rag_pipeline")
+        assert count >= 2, (
+            f"Expected pipeline=self._rag_pipeline at least 2 times, found {count}"
         )
 
 

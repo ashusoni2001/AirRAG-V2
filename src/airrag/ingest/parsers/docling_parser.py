@@ -14,6 +14,7 @@ GPU-accelerated with configurable quality levels:
 from __future__ import annotations
 
 import logging
+import time
 from pathlib import Path
 from typing import Iterator
 
@@ -194,7 +195,11 @@ def parse_docling(path: Path, quality: str = "standard") -> Iterator[ParsedPage]
 
     log.info(f"Docling parsing {path.name} (quality={quality})")
     converter = _get_converter(quality)
+    log.info(f"Docling: starting conversion of {path.name} (may take several minutes)...")
+    t_convert = time.perf_counter()
     result = converter.convert(str(path))
+    elapsed = time.perf_counter() - t_convert
+    log.info(f"Docling: conversion complete in {elapsed:.1f}s")
     doc = result.document
 
     # Group elements by page number
@@ -202,11 +207,16 @@ def parse_docling(path: Path, quality: str = "standard") -> Iterator[ParsedPage]
     chapters: dict[int, str] = {}
     current_chapter = ""
 
+    _last_logged_page = 0
     for item, level in doc.iterate_items():
         # Get page number from provenance
         page_no = 1
         if hasattr(item, "prov") and item.prov:
             page_no = item.prov[0].page_no
+
+        if page_no >= _last_logged_page + 100:
+            log.info(f"Docling: processing elements, page {page_no}...")
+            _last_logged_page = page_no
 
         if page_no not in pages:
             pages[page_no] = []

@@ -25,7 +25,7 @@ class TestConfigDefaults:
     def test_default_ollama_config(self):
         cfg = AirRAGConfig.default()
         assert cfg.llm.ollama.base_url == "http://localhost:11434"
-        assert cfg.llm.ollama.model == "llama3.2:1b"
+        assert cfg.llm.ollama.model == "qwen3.5:4b"
         assert cfg.llm.ollama.num_ctx == 8192
 
 

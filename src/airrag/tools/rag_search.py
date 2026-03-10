@@ -47,14 +47,12 @@ class RAGSearchPipeline:
             variants = self._expander.expand(query)
             log.debug(f"Query expanded to {len(variants)} variants")
 
-        # 2. Embed query
-        query_embedding = self._embedder.embed_query(query)
-
-        # 3. Multi-query retrieval with RRF fusion
+        # 2–3. Multi-query retrieval with per-variant embeddings + RRF fusion
         all_results = []
         for variant in variants:
+            variant_embedding = self._embedder.embed_query(variant)
             results = self._retriever.retrieve(
-                variant, query_embedding, top_k=self._config.retriever.rerank_top_k,
+                variant, variant_embedding, top_k=self._config.retriever.rerank_top_k,
             )
             all_results.extend(results)
 
@@ -74,7 +72,11 @@ class RAGSearchPipeline:
             query, deduped, top_k=self._config.retriever.final_top_k,
         )
 
-        log.info(f"After rerank: {len(reranked)} chunks")
+        # Filter by minimum relevance score
+        min_score = getattr(self._config.retriever, 'min_relevance_score', 0.1)
+        reranked = [rc for rc in reranked if rc.score >= min_score]
+
+        log.info(f"After rerank: {len(reranked)} chunks (min_score={min_score})")
 
         if not reranked:
             log.warning(f"RAG search found nothing for: '{query[:80]}'")

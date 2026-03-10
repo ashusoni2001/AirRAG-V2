@@ -86,6 +86,7 @@ class RetrieverConfig:
     rrf_k: int = 60
     rerank_top_k: int = 15
     final_top_k: int = 5
+    min_relevance_score: float = 0.1
 
 
 @dataclass

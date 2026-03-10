@@ -216,11 +216,16 @@ class LLMClient:
         tool_calls = []
         if choice.message.tool_calls:
             for tc in choice.message.tool_calls:
+                try:
+                    args = json.loads(tc.function.arguments)
+                except (json.JSONDecodeError, TypeError) as e:
+                    log.warning(f"Failed to parse tool arguments for {tc.function.name}: {e}")
+                    args = {}
                 tool_calls.append(
                     ToolCall(
                         id=tc.id,
                         name=tc.function.name,
-                        arguments=json.loads(tc.function.arguments),
+                        arguments=args,
                     )
                 )
 
@@ -412,11 +417,16 @@ class LLMClient:
         tool_calls = []
         if choice.message.tool_calls:
             for tc in choice.message.tool_calls:
+                try:
+                    args = json.loads(tc.function.arguments)
+                except (json.JSONDecodeError, TypeError) as e:
+                    log.warning(f"Ollama: failed to parse tool arguments for {tc.function.name}: {e}")
+                    args = {}
                 tool_calls.append(
                     ToolCall(
                         id=tc.id,
                         name=tc.function.name,
-                        arguments=json.loads(tc.function.arguments),
+                        arguments=args,
                     )
                 )
 

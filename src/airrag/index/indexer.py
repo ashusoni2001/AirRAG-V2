@@ -59,13 +59,17 @@ class Indexer:
         file_hash = _file_hash(path)
         existing = self._store.get_document_by_hash(file_hash)
         if existing:
-            if existing.num_chunks > 0 and self._store.count_chunks() > 0:
-                log.info(f"Document already indexed: {path.name} (hash={file_hash[:12]})")
+            doc_chunk_count = self._store.count_chunks_for_doc(existing.id)
+            if existing.num_chunks > 0 and doc_chunk_count > 0:
+                log.info(
+                    f"Document already indexed: {path.name} (hash={file_hash[:12]}, "
+                    f"chunks={doc_chunk_count})"
+                )
                 return existing
             else:
                 log.warning(
-                    f"Document {path.name} marked as indexed but has 0 chunks — "
-                    f"re-indexing (likely corrupted from killed process)"
+                    f"Document {path.name} has DB record (num_chunks={existing.num_chunks}) "
+                    f"but LanceDB has {doc_chunk_count} chunks — re-indexing"
                 )
                 self._store.delete_document(existing.id)
 
@@ -112,10 +116,13 @@ class Indexer:
         # Embed in batches
         t_embed = time.perf_counter()
         texts = [c.text for c in chunks]
+        total_batches = (len(texts) + EMBED_BATCH_SIZE - 1) // EMBED_BATCH_SIZE
         for batch_start in range(0, len(texts), EMBED_BATCH_SIZE):
+            batch_num = batch_start // EMBED_BATCH_SIZE + 1
             batch_end = min(batch_start + EMBED_BATCH_SIZE, len(texts))
             batch_texts = texts[batch_start:batch_end]
             batch_ids = chunk_ids[batch_start:batch_end]
+            log.info(f"Embedding batch {batch_num}/{total_batches} ({len(batch_texts)} chunks)")
             embeddings = self._embedder.embed_texts(batch_texts)
             self._store.insert_embeddings(batch_ids, embeddings)
         embed_time = time.perf_counter() - t_embed

@@ -7,11 +7,15 @@ Phase 3: Memory semantic search via sqlite-vec, FTS5 on facts.
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 import struct
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 import numpy as np
 
@@ -35,6 +39,7 @@ class StateStore:
     def __init__(self, db_path: str = "data/state.db"):
         self._db_path = db_path
         self._conn: sqlite3.Connection | None = None
+        self._write_lock = threading.Lock()
 
     def connect(self, embedding_dim: int = 1024) -> None:
         Path(self._db_path).parent.mkdir(parents=True, exist_ok=True)
@@ -142,12 +147,13 @@ class StateStore:
     def create_session(self, user_id: str, title: str = "") -> Session:
         session_id = f"sess_{uuid.uuid4().hex[:12]}"
         now = _now_iso()
-        self.conn.execute(
-            "INSERT INTO sessions (session_id, user_id, title, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (session_id, user_id, title, now, now),
-        )
-        self.conn.commit()
+        with self._write_lock:
+            self.conn.execute(
+                "INSERT INTO sessions (session_id, user_id, title, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (session_id, user_id, title, now, now),
+            )
+            self.conn.commit()
         return Session(
             session_id=session_id,
             user_id=user_id,
@@ -172,22 +178,25 @@ class StateStore:
         return [Session(**dict(r)) for r in rows]
 
     def update_session_title(self, session_id: str, title: str) -> None:
-        self.conn.execute(
-            "UPDATE sessions SET title = ?, updated_at = ? WHERE session_id = ?",
-            (title, _now_iso(), session_id),
-        )
-        self.conn.commit()
+        with self._write_lock:
+            self.conn.execute(
+                "UPDATE sessions SET title = ?, updated_at = ? WHERE session_id = ?",
+                (title, _now_iso(), session_id),
+            )
+            self.conn.commit()
 
     def touch_session(self, session_id: str) -> None:
-        self.conn.execute(
-            "UPDATE sessions SET updated_at = ? WHERE session_id = ?",
-            (_now_iso(), session_id),
-        )
-        self.conn.commit()
+        with self._write_lock:
+            self.conn.execute(
+                "UPDATE sessions SET updated_at = ? WHERE session_id = ?",
+                (_now_iso(), session_id),
+            )
+            self.conn.commit()
 
     def delete_session(self, session_id: str) -> None:
-        self.conn.execute("DELETE FROM sessions WHERE session_id = ?", (session_id,))
-        self.conn.commit()
+        with self._write_lock:
+            self.conn.execute("DELETE FROM sessions WHERE session_id = ?", (session_id,))
+            self.conn.commit()
 
     # ── Turns ──────────────────────────────────────────────────────────────
 
@@ -201,20 +210,21 @@ class StateStore:
         token_count: int = 0,
     ) -> int:
         now = _now_iso()
-        cursor = self.conn.execute(
-            "INSERT INTO turns (session_id, role, content, tool_calls_json, "
-            "tool_results_json, token_count, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                session_id,
-                role,
-                content,
-                json.dumps(tool_calls) if tool_calls else None,
-                json.dumps(tool_results) if tool_results else None,
-                token_count,
-                now,
-            ),
-        )
-        self.conn.commit()
+        with self._write_lock:
+            cursor = self.conn.execute(
+                "INSERT INTO turns (session_id, role, content, tool_calls_json, "
+                "tool_results_json, token_count, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    session_id,
+                    role,
+                    content,
+                    json.dumps(tool_calls) if tool_calls else None,
+                    json.dumps(tool_results) if tool_results else None,
+                    token_count,
+                    now,
+                ),
+            )
+            self.conn.commit()
         self.touch_session(session_id)
         return cursor.lastrowid
 
@@ -258,29 +268,30 @@ class StateStore:
         embedding: np.ndarray | None = None,
     ) -> int:
         emb_bytes = _serialize_f32(embedding) if embedding is not None else None
-        cursor = self.conn.execute(
-            "INSERT INTO memories (user_id, fact, category, confidence, "
-            "source_session_id, source_turn_id, embedding, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (user_id, fact, category, confidence, source_session_id,
-             source_turn_id, emb_bytes, _now_iso()),
-        )
-        memory_id = cursor.lastrowid
+        with self._write_lock:
+            cursor = self.conn.execute(
+                "INSERT INTO memories (user_id, fact, category, confidence, "
+                "source_session_id, source_turn_id, embedding, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (user_id, fact, category, confidence, source_session_id,
+                 source_turn_id, emb_bytes, _now_iso()),
+            )
+            memory_id = cursor.lastrowid
 
-        # Sync to FTS5
-        self.conn.execute(
-            "INSERT INTO memories_fts (rowid, fact) VALUES (?, ?)",
-            (memory_id, fact),
-        )
-
-        # Sync to vec index
-        if embedding is not None:
+            # Sync to FTS5
             self.conn.execute(
-                "INSERT INTO vec_memories (rowid, embedding) VALUES (?, ?)",
-                (memory_id, _serialize_f32(embedding)),
+                "INSERT INTO memories_fts (rowid, fact) VALUES (?, ?)",
+                (memory_id, fact),
             )
 
-        self.conn.commit()
+            # Sync to vec index
+            if emb_bytes is not None:
+                self.conn.execute(
+                    "INSERT INTO vec_memories (rowid, embedding) VALUES (?, ?)",
+                    (memory_id, emb_bytes),
+                )
+
+            self.conn.commit()
         return memory_id
 
     def get_memories(
@@ -385,18 +396,20 @@ class StateStore:
         return None
 
     def deactivate_memory(self, memory_id: int) -> None:
-        self.conn.execute(
-            "UPDATE memories SET is_active = 0 WHERE memory_id = ?", (memory_id,)
-        )
-        self.conn.commit()
+        with self._write_lock:
+            self.conn.execute(
+                "UPDATE memories SET is_active = 0 WHERE memory_id = ?", (memory_id,)
+            )
+            self.conn.commit()
 
     def touch_memory(self, memory_id: int) -> None:
-        self.conn.execute(
-            "UPDATE memories SET access_count = access_count + 1, last_accessed = ? "
-            "WHERE memory_id = ?",
-            (_now_iso(), memory_id),
-        )
-        self.conn.commit()
+        with self._write_lock:
+            self.conn.execute(
+                "UPDATE memories SET access_count = access_count + 1, last_accessed = ? "
+                "WHERE memory_id = ?",
+                (_now_iso(), memory_id),
+            )
+            self.conn.commit()
 
     def count_memories(self, user_id: str, active_only: bool = True) -> int:
         sql = "SELECT COUNT(*) FROM memories WHERE user_id = ?"
