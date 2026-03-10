@@ -32,7 +32,7 @@ top_p = 0.9
 
 [llm.ollama]
 base_url = "http://localhost:11434"
-model = "llama3.2:1b"
+model = "qwen3.5:4b"
 max_tokens = 4096
 temperature = 0.1
 num_ctx = 8192
@@ -41,6 +41,10 @@ num_ctx = 8192
 
 [parser]
 backend = "auto"                       # "auto" | "docling" | "pdfplumber" | "marker"
+quality = "standard"                   # "fast" | "standard" | "full"
+                                       #   fast     — text + tables, no OCR (~1-2 min/800pg)
+                                       #   standard — + OCR on GPU (~3-5 min/800pg)
+                                       #   full     — + image/chart descriptions (~5-10 min/800pg)
 
 # ─── Embeddings ───────────────────────────────────────────────────────────
 

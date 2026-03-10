@@ -5,6 +5,10 @@ Extracts structured elements: text, headings, tables, code, formulas, lists.
 Tables are preserved as Markdown format for LLM consumption.
 
 Uses pypdfium2 backend for PDFs (stable, no memory issues on Windows).
+GPU-accelerated with configurable quality levels:
+  - fast:     text + basic tables, no OCR (fastest)
+  - standard: text + tables + OCR (balanced, default)
+  - full:     text + tables + OCR + image/chart description (best quality)
 """
 
 from __future__ import annotations
@@ -44,11 +48,16 @@ _EXT_TO_FORMAT: dict[str, str] = {
 SUPPORTED_EXTENSIONS = set(_EXT_TO_FORMAT.keys())
 
 
-def _get_converter():
-    """Create a Docling DocumentConverter with optimized settings.
+def _get_converter(quality: str = "standard"):
+    """Create a Docling DocumentConverter with GPU-accelerated settings.
 
     Uses pypdfium2 backend instead of docling-parse C++ backend to avoid
     std::bad_alloc memory errors on Windows with large/complex PDFs.
+
+    Quality levels:
+      - "fast":     No OCR, basic table structure only. ~1-2 min for 800 pages.
+      - "standard": OCR + table structure on GPU. ~3-5 min for 800 pages.
+      - "full":     OCR + tables + image/chart description. ~5-10 min for 800 pages.
     """
     from docling.backend.pypdfium2_backend import PyPdfiumDocumentBackend
     from docling.datamodel.base_models import InputFormat
@@ -56,15 +65,98 @@ def _get_converter():
     from docling.document_converter import DocumentConverter, PdfFormatOption
 
     pdf_opts = PdfPipelineOptions()
-    pdf_opts.do_table_structure = True
-    pdf_opts.do_ocr = True
-    pdf_opts.do_chart_extraction = False
-    pdf_opts.do_code_enrichment = False
-    pdf_opts.do_formula_enrichment = False
-    pdf_opts.do_picture_classification = False
-    pdf_opts.do_picture_description = False
-    pdf_opts.generate_page_images = False
-    pdf_opts.generate_picture_images = False
+
+    # ── GPU Acceleration (all quality levels) ─────────────────────────
+    try:
+        from docling.datamodel.accelerator_options import AcceleratorOptions
+
+        # Check if flash-attn is available (RTX 30/40 series optimization)
+        use_flash_attn = False
+        try:
+            import flash_attn  # noqa: F401
+            use_flash_attn = True
+        except ImportError:
+            pass
+
+        pdf_opts.accelerator_options = AcceleratorOptions(
+            device="auto",          # auto-detect: CUDA → MPS → CPU
+            num_threads=8,          # CPU threads for non-GPU ops
+            cuda_use_flash_attention2=use_flash_attn,
+        )
+        log.info(
+            f"Docling accelerator: device=auto, "
+            f"flash_attn2={use_flash_attn}, threads=8"
+        )
+    except (ImportError, Exception) as e:
+        log.warning(f"Could not set accelerator options: {e}")
+
+    # ── Quality-dependent settings ────────────────────────────────────
+
+    if quality == "fast":
+        # Fastest: text extraction + basic table structure, no OCR
+        pdf_opts.do_ocr = False
+        pdf_opts.do_table_structure = True
+        pdf_opts.do_chart_extraction = False
+        pdf_opts.do_code_enrichment = False
+        pdf_opts.do_formula_enrichment = False
+        pdf_opts.do_picture_classification = False
+        pdf_opts.do_picture_description = False
+        pdf_opts.generate_page_images = False
+        pdf_opts.generate_picture_images = False
+        log.info("Docling quality=fast: tables only, no OCR")
+
+    elif quality == "full":
+        # Best quality: everything enabled including image descriptions
+        pdf_opts.do_ocr = True
+        pdf_opts.do_table_structure = True
+        pdf_opts.do_chart_extraction = True
+        pdf_opts.do_code_enrichment = True
+        pdf_opts.do_formula_enrichment = True
+        pdf_opts.do_picture_classification = True
+        pdf_opts.do_picture_description = True
+        pdf_opts.generate_page_images = False   # not needed for text output
+        pdf_opts.generate_picture_images = True  # needed for picture description
+
+        # Use RapidOCR for speed (ONNX-based, much faster than EasyOCR)
+        try:
+            from docling.datamodel.pipeline_options import RapidOcrOptions
+            pdf_opts.ocr_options = RapidOcrOptions(
+                backend="onnxruntime",
+                lang=["en"],
+            )
+            log.info("Docling OCR: RapidOCR (onnxruntime)")
+        except (ImportError, Exception) as e:
+            log.warning(f"RapidOCR unavailable ({e}), using default OCR engine")
+
+        log.info("Docling quality=full: OCR + tables + image/chart description")
+
+    else:  # "standard" (default)
+        # Balanced: OCR + tables, no image description
+        # NOTE: do_code_enrichment and do_formula_enrichment load a full VLM
+        # (CodeFormulaV2 transformer) that adds ~15-20 min on 1000-page docs.
+        # Only enable in "full" mode where users expect the extra time.
+        pdf_opts.do_ocr = True
+        pdf_opts.do_table_structure = True
+        pdf_opts.do_chart_extraction = False
+        pdf_opts.do_code_enrichment = False
+        pdf_opts.do_formula_enrichment = False
+        pdf_opts.do_picture_classification = False
+        pdf_opts.do_picture_description = False
+        pdf_opts.generate_page_images = False
+        pdf_opts.generate_picture_images = False
+
+        # Use RapidOCR for speed
+        try:
+            from docling.datamodel.pipeline_options import RapidOcrOptions
+            pdf_opts.ocr_options = RapidOcrOptions(
+                backend="onnxruntime",
+                lang=["en"],
+            )
+            log.info("Docling OCR: RapidOCR (onnxruntime)")
+        except (ImportError, Exception) as e:
+            log.warning(f"RapidOCR unavailable ({e}), using default OCR engine")
+
+        log.info("Docling quality=standard: OCR + tables, no image description")
 
     converter = DocumentConverter(
         format_options={
@@ -77,12 +169,17 @@ def _get_converter():
     return converter
 
 
-def parse_docling(path: Path) -> Iterator[ParsedPage]:
+def parse_docling(path: Path, quality: str = "standard") -> Iterator[ParsedPage]:
     """Parse any supported document using Docling.
 
     Yields ParsedPage objects with structured content per page.
     Tables are exported as Markdown tables.
     Headings are preserved for chapter detection.
+    Images (in 'full' mode) get text descriptions inserted inline.
+
+    Args:
+        path: Path to the document.
+        quality: "fast" | "standard" | "full"
     """
     from docling_core.types.doc import DocItemLabel, TableItem, TextItem
 
@@ -95,7 +192,8 @@ def parse_docling(path: Path) -> Iterator[ParsedPage]:
             f"Supported: {sorted(SUPPORTED_EXTENSIONS)}"
         )
 
-    converter = _get_converter()
+    log.info(f"Docling parsing {path.name} (quality={quality})")
+    converter = _get_converter(quality)
     result = converter.convert(str(path))
     doc = result.document
 
@@ -150,6 +248,35 @@ def parse_docling(path: Path) -> Iterator[ParsedPage]:
             else:
                 pages[page_no].append(text)
 
+        else:
+            # Handle picture/figure items (quality=full generates descriptions)
+            # Docling produces PictureItem with description text when enabled
+            if hasattr(item, "caption") or hasattr(item, "description"):
+                caption = ""
+                if hasattr(item, "caption") and item.caption:
+                    caption = str(item.caption).strip()
+                description = ""
+                if hasattr(item, "description") and item.description:
+                    description = str(item.description).strip()
+
+                if description or caption:
+                    parts = ["[Figure"]
+                    if caption:
+                        parts.append(f": {caption}")
+                    parts.append("]")
+                    if description:
+                        parts.append(f"\n{description}")
+                    pages[page_no].append("\n" + "".join(parts) + "\n")
+
+            # Handle chart items (quality=full extracts chart data)
+            if hasattr(item, "data") and item.data:
+                try:
+                    data_str = str(item.data).strip()
+                    if data_str:
+                        pages[page_no].append(f"\n[Chart Data]\n{data_str}\n")
+                except Exception:
+                    pass
+
     if not pages:
         # Fallback: export entire doc as text
         full_text = doc.export_to_text()
@@ -191,7 +318,7 @@ def count_pages_docling(path: Path) -> int:
             pass
     # For other formats, estimate
     try:
-        converter = _get_converter()
+        converter = _get_converter("fast")  # fast mode for counting
         result = converter.convert(str(path))
         doc = result.document
         max_page = 1

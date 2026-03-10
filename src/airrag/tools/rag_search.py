@@ -93,9 +93,11 @@ def create_rag_search_tool(
     config: AirRAGConfig,
     store: KnowledgeStore,
     embedder: Embedder,
+    pipeline: RAGSearchPipeline | None = None,
 ) -> ToolDef:
     """Create the rag_search tool for the agent."""
-    pipeline = RAGSearchPipeline(config, store, embedder)
+    if pipeline is None:
+        pipeline = RAGSearchPipeline(config, store, embedder)
 
     async def handler(query: str, top_k: int = 5, **kwargs) -> str:
         return await asyncio.to_thread(pipeline.search, query, top_k)

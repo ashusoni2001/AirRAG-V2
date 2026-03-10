@@ -53,8 +53,8 @@ class LocalLLMConfig:
 @dataclass
 class OllamaConfig:
     base_url: str = "http://localhost:11434"
-    model: str = "llama3.2:1b"
-    # model: str = "qwen3.5:4b"
+    # model: str = "llama3.1:8b"
+    model: str = "qwen3.5:4b"
     max_tokens: int = 4096
     temperature: float = 0.1
     num_ctx: int = 8192  # context window
@@ -98,6 +98,10 @@ class RerankerConfig:
 @dataclass
 class ParserConfig:
     backend: str = "auto"  # "auto" | "docling" | "pdfplumber" | "marker"
+    quality: str = "standard"  # "fast" | "standard" | "full"
+    # fast     — text + basic tables only, no OCR/images (fastest)
+    # standard — text + tables + OCR, no image description (balanced)
+    # full     — text + tables + OCR + image/chart description (slowest, best quality)
 
 
 @dataclass

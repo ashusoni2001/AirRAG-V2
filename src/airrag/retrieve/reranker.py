@@ -33,6 +33,7 @@ class CrossEncoderReranker:
 
     def rerank(
         self, query: str, chunks: list[RetrievedChunk], top_k: int = 3,
+        batch_size: int = 32,
     ) -> list[RetrievedChunk]:
         if not chunks:
             return []
@@ -40,8 +41,16 @@ class CrossEncoderReranker:
         # Build query-passage pairs for the cross-encoder
         pairs = [(query, rc.chunk.text) for rc in chunks]
 
-        # Score all pairs in a single batch
-        scores = self._model.predict(pairs)
+        # Score in batches to avoid VRAM spikes with many chunks
+        if len(pairs) <= batch_size:
+            scores = self._model.predict(pairs)
+        else:
+            import numpy as np
+            all_scores = []
+            for i in range(0, len(pairs), batch_size):
+                batch = pairs[i:i + batch_size]
+                all_scores.extend(self._model.predict(batch))
+            scores = np.array(all_scores)
 
         # Pair scores with original chunks and sort descending
         scored = sorted(

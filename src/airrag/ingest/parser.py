@@ -72,11 +72,11 @@ def _pdf_needs_docling(path: Path) -> bool:
         return True
 
 
-def _parse_pdf_docling(path: Path) -> Iterator[ParsedPage]:
+def _parse_pdf_docling(path: Path, quality: str = "standard") -> Iterator[ParsedPage]:
     """Parse PDF with Docling (OCR + tables + structure)."""
     from airrag.ingest.parsers.docling_parser import parse_docling
-    log.info(f"Parsing PDF with Docling: {path.name}")
-    yield from parse_docling(path)
+    log.info(f"Parsing PDF with Docling: {path.name} (quality={quality})")
+    yield from parse_docling(path, quality=quality)
 
 
 def _parse_pdf_pdfplumber(path: Path) -> Iterator[ParsedPage]:
@@ -93,12 +93,16 @@ def _parse_pdf_marker(path: Path) -> Iterator[ParsedPage]:
     yield from parse_marker(path)
 
 
-def parse_document(path: Path, backend: str = "auto") -> Iterator[ParsedPage]:
+def parse_document(
+    path: Path, backend: str = "auto", quality: str = "standard",
+) -> Iterator[ParsedPage]:
     """Parse any supported document.
 
     Args:
         path: Path to the document.
         backend: Parser backend — "auto", "docling", "pdfplumber", or "marker".
+        quality: Docling quality level — "fast", "standard", or "full".
+                 Only affects Docling backend. Ignored for pdfplumber/marker.
     """
     path = Path(path)
     suffix = path.suffix.lower()
@@ -132,7 +136,7 @@ def parse_document(path: Path, backend: str = "auto") -> Iterator[ParsedPage]:
 
         if backend == "docling":
             try:
-                yield from _parse_pdf_docling(path)
+                yield from _parse_pdf_docling(path, quality=quality)
                 return
             except Exception as e:
                 log.warning(f"Docling failed: {e}, falling back to pdfplumber")
@@ -150,7 +154,7 @@ def parse_document(path: Path, backend: str = "auto") -> Iterator[ParsedPage]:
 
         if use_docling:
             try:
-                yield from _parse_pdf_docling(path)
+                yield from _parse_pdf_docling(path, quality=quality)
                 return
             except Exception as e:
                 log.warning(f"Docling failed: {e}, falling back to pdfplumber")
@@ -164,7 +168,7 @@ def parse_document(path: Path, backend: str = "auto") -> Iterator[ParsedPage]:
 
         if is_docling_supported(path):
             log.info(f"Parsing with Docling: {path.name}")
-            yield from parse_docling(path)
+            yield from parse_docling(path, quality=quality)
             return
     except ImportError:
         log.debug("Docling not available, using legacy parsers")

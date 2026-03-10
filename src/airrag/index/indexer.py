@@ -5,6 +5,7 @@ V2: Parallel ingestion with concurrent parsing and embedding.
 
 from __future__ import annotations
 
+import gc
 import hashlib
 import logging
 import time
@@ -19,7 +20,7 @@ from airrag.store.knowledge_store import KnowledgeStore
 from airrag.types import Chunk, Document
 
 log = logging.getLogger(__name__)
-EMBED_BATCH_SIZE = 500
+EMBED_BATCH_SIZE = 64
 
 
 class Indexer:
@@ -30,27 +31,43 @@ class Indexer:
         self._store = store
         self._embedder = embedder
 
-    def index_document(self, path: Path, parser_backend: str | None = None) -> Document:
+    def index_document(
+        self, path: Path,
+        parser_backend: str | None = None,
+        parser_quality: str | None = None,
+    ) -> Document:
         """Full pipeline: parse -> chunk -> embed -> store.
 
         Args:
             path: Path to the document.
             parser_backend: Override parser backend ("auto", "docling", "pdfplumber").
                             If None, uses config.parser.backend.
+            parser_quality: Override Docling quality ("fast", "standard", "full").
+                            If None, uses config.parser.quality.
         """
         path = Path(path)
         if not path.exists():
             raise FileNotFoundError(f"Document not found: {path}")
 
         backend = parser_backend or self._config.parser.backend
+        quality = parser_quality or self._config.parser.quality
         t_start = time.perf_counter()
 
         # Check if already indexed (by file hash)
+        # Also verify chunks actually exist — protects against zombie state where
+        # SQLite has the doc record but LanceDB lost the vectors (e.g. process killed)
         file_hash = _file_hash(path)
         existing = self._store.get_document_by_hash(file_hash)
         if existing:
-            log.info(f"Document already indexed: {path.name} (hash={file_hash[:12]})")
-            return existing
+            if existing.num_chunks > 0 and self._store.count_chunks() > 0:
+                log.info(f"Document already indexed: {path.name} (hash={file_hash[:12]})")
+                return existing
+            else:
+                log.warning(
+                    f"Document {path.name} marked as indexed but has 0 chunks — "
+                    f"re-indexing (likely corrupted from killed process)"
+                )
+                self._store.delete_document(existing.id)
 
         file_type = path.suffix.lstrip(".").lower()
         num_pages = count_pages(path)
@@ -67,7 +84,7 @@ class Indexer:
 
         # Parse and chunk
         t_parse = time.perf_counter()
-        pages = parse_document(path, backend=backend)
+        pages = parse_document(path, backend=backend, quality=quality)
         chunks = chunk_pages(pages, path.name, self._config.chunk)
         parse_time = time.perf_counter() - t_parse
 
@@ -78,6 +95,16 @@ class Indexer:
                 id=doc_id, filename=path.name, file_type=file_type,
                 num_pages=num_pages, num_chunks=0, size_bytes=size_bytes,
             )
+
+        # Free parser GPU memory before embedding (Docling/Marker models)
+        gc.collect()
+        try:
+            import torch
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+                log.info("Cleared GPU cache after parsing (freed parser models from VRAM)")
+        except ImportError:
+            pass
 
         # Insert chunk IDs
         chunk_ids = self._store.insert_chunks(doc_id, chunks)

@@ -81,7 +81,7 @@ async def initialize(req: InitRequest):
     from airrag.tools.analyze import create_analyze_tool
     from airrag.tools.clarify import create_clarify_tool
     from airrag.tools.memory_recall import create_memory_recall_tool
-    from airrag.tools.rag_search import create_rag_search_tool
+    from airrag.tools.rag_search import RAGSearchPipeline, create_rag_search_tool
 
     # Load config
     config_path = Path(__file__).parent.parent.parent.parent / "airrag.toml"
@@ -130,10 +130,11 @@ async def initialize(req: InitRequest):
     )
     engine._memory_manager = memory_manager
 
-    # Register tools
+    # Register tools (share ONE pipeline to avoid loading reranker twice)
+    shared_pipeline = RAGSearchPipeline(config, knowledge_store, embedder)
     for tool in [
-        create_rag_search_tool(config, knowledge_store, embedder),
-        create_analyze_tool(config, knowledge_store, embedder),
+        create_rag_search_tool(config, knowledge_store, embedder, pipeline=shared_pipeline),
+        create_analyze_tool(config, knowledge_store, embedder, pipeline=shared_pipeline),
         create_memory_recall_tool(memory_manager, "default_user"),
         create_clarify_tool(),
     ]:
@@ -282,9 +283,15 @@ async def websocket_chat(ws: WebSocket):
 async def upload_document(
     file: UploadFile,
     parser_backend: str = "auto",
+    parser_quality: str = "standard",
     collection: str | None = None,
 ):
-    """Upload and index a document."""
+    """Upload and index a document.
+
+    Args:
+        parser_backend: "auto" | "docling" | "pdfplumber" | "marker"
+        parser_quality: "fast" | "standard" | "full" (Docling only)
+    """
     _require_init()
 
     import tempfile
@@ -299,7 +306,9 @@ async def upload_document(
         tmp_path = Path(tmp.name)
 
     try:
-        doc = indexer.index_document(tmp_path, parser_backend=parser_backend)
+        doc = indexer.index_document(
+            tmp_path, parser_backend=parser_backend, parser_quality=parser_quality,
+        )
         return DocumentInfo(
             id=doc.id,
             filename=file.filename,

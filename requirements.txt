@@ -14,20 +14,33 @@ torch>=2.0.0
 
 # Vector Store
 lancedb>=0.6.0
+sqlite-vec>=0.1.0
 
-# Retrieval
+# Retrieval & Reranking
 FlashRank>=0.2.0
 
-# Chunking
+# Chunking (token-aware)
 langchain-text-splitters>=0.3.0
 tiktoken>=0.7.0
 
-# Document Parsing (new: Docling)
+# Document Parsing — Docling (primary)
 docling>=2.0.0
+rapidocr-onnxruntime>=1.0.0
 
-# Document Parsing (legacy fallback)
+# Document Parsing — Marker (GPU-accelerated alternative)
+marker-pdf>=1.0.0
+
+# Document Parsing — pdfplumber (lightweight fallback)
 pdfplumber>=0.11.0
 python-docx>=1.1.0
 
+# API
+fastapi>=0.110.0
+uvicorn>=0.30.0
+websockets>=12.0
+
 # UI
 gradio>=5.0.0
+
+# Optional: GPU acceleration for Docling (RTX 30/40 series)
+# flash-attn  # pip install flash-attn --no-build-isolation

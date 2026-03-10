@@ -67,7 +67,7 @@ def _init_knowledge_pipeline():
     from airrag.tools.analyze import create_analyze_tool
     from airrag.tools.clarify import create_clarify_tool
     from airrag.tools.memory_recall import create_memory_recall_tool
-    from airrag.tools.rag_search import create_rag_search_tool
+    from airrag.tools.rag_search import RAGSearchPipeline, create_rag_search_tool
 
     # Heavy resources — only create once
     if knowledge_store is None:
@@ -97,8 +97,10 @@ def _init_knowledge_pipeline():
     engine._memory_manager = memory_manager
 
     # Register tools on current engine (always, even on provider switch)
-    rag_tool = create_rag_search_tool(config, knowledge_store, embedder)
-    analyze_tool = create_analyze_tool(config, knowledge_store, embedder)
+    # Share ONE pipeline between rag_search and analyze_data (single reranker on GPU)
+    shared_pipeline = RAGSearchPipeline(config, knowledge_store, embedder)
+    rag_tool = create_rag_search_tool(config, knowledge_store, embedder, pipeline=shared_pipeline)
+    analyze_tool = create_analyze_tool(config, knowledge_store, embedder, pipeline=shared_pipeline)
     memory_tool = create_memory_recall_tool(memory_manager, current_user_id)
     clarify_tool = create_clarify_tool()
 
@@ -174,7 +176,9 @@ def sync_initialize(provider: str) -> str:
 # ── Document Upload ────────────────────────────────────────────────────────
 
 
-def upload_document(file, parser_backend: str = "Auto-Select") -> str:
+def upload_document(
+    file, parser_backend: str = "Auto-Select", parser_quality: str = "Standard",
+) -> str:
     """Handle document upload and indexing."""
     if not indexer_instance:
         return "System not initialized. Click Initialize first."
@@ -191,6 +195,14 @@ def upload_document(file, parser_backend: str = "Auto-Select") -> str:
     }
     backend = backend_map.get(parser_backend, "auto")
 
+    # Map UI label to quality value
+    quality_map = {
+        "Fast (text + tables only)": "fast",
+        "Standard (+ OCR)": "standard",
+        "Full (+ image/chart descriptions)": "full",
+    }
+    quality = quality_map.get(parser_quality, "standard")
+
     try:
         file_path = Path(file.name if hasattr(file, 'name') else file)
 
@@ -200,7 +212,9 @@ def upload_document(file, parser_backend: str = "Auto-Select") -> str:
         if file_path.stat().st_size == 0:
             return "Error: File is empty (0 bytes)."
 
-        doc = indexer_instance.index_document(file_path, parser_backend=backend)
+        doc = indexer_instance.index_document(
+            file_path, parser_backend=backend, parser_quality=quality,
+        )
 
         if doc.num_chunks == 0:
             return (
@@ -210,7 +224,8 @@ def upload_document(file, parser_backend: str = "Auto-Select") -> str:
 
         return (
             f"Indexed: {doc.filename}\n"
-            f"  Parser: {parser_backend} | Type: {doc.file_type} | Pages: {doc.num_pages} | "
+            f"  Parser: {parser_backend} | Quality: {parser_quality} | "
+            f"Type: {doc.file_type} | Pages: {doc.num_pages} | "
             f"Chunks: {doc.num_chunks} | Size: {doc.size_bytes:,} bytes"
         )
     except ValueError as e:
@@ -411,6 +426,15 @@ def build_ui() -> gr.Blocks:
                     value="Auto-Select",
                     label="Document Parser",
                 )
+                quality_dropdown = gr.Dropdown(
+                    choices=[
+                        "Fast (text + tables only)",
+                        "Standard (+ OCR)",
+                        "Full (+ image/chart descriptions)",
+                    ],
+                    value="Standard (+ OCR)",
+                    label="Parse Quality (Docling only)",
+                )
                 upload_btn = gr.Button("Index Document", variant="secondary")
                 upload_status = gr.Textbox(label="Upload Status", interactive=False, lines=2)
                 doc_list_display = gr.Markdown("No documents indexed.")
@@ -454,7 +478,8 @@ def build_ui() -> gr.Blocks:
         )
 
         upload_btn.click(
-            fn=upload_document, inputs=[file_upload, parser_dropdown], outputs=[upload_status]
+            fn=upload_document, inputs=[file_upload, parser_dropdown, quality_dropdown],
+            outputs=[upload_status],
         ).then(
             fn=lambda: get_doc_list(), outputs=[doc_list_display]
         )

@@ -22,9 +22,11 @@ def create_analyze_tool(
     config: AirRAGConfig,
     store: KnowledgeStore,
     embedder: Embedder,
+    pipeline: RAGSearchPipeline | None = None,
 ) -> ToolDef:
     """Create the analyze_data tool for the agent."""
-    pipeline = RAGSearchPipeline(config, store, embedder)
+    if pipeline is None:
+        pipeline = RAGSearchPipeline(config, store, embedder)
 
     async def handler(
         query: str,

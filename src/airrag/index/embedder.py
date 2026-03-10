@@ -114,7 +114,7 @@ class SentenceTransformerEmbedder:
     def device(self) -> str:
         return self._device
 
-    def embed_texts(self, texts: list[str], batch_size: int = 128) -> np.ndarray:
+    def embed_texts(self, texts: list[str], batch_size: int = 32) -> np.ndarray:
         """Embed a list of texts (passages/documents). No instruction prefix.
 
         Returns L2-normalized embeddings.

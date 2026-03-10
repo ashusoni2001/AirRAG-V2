@@ -588,3 +588,297 @@ GraphQL is an API query language (like REST but client picks fields). It's **not
 - Hybrid search: 109-475ms per query
 
 **Pending:** End-to-end smoke test with API key, optional Phase 2.2 query router.
+
+---
+
+## 13. V3 RAG Quality Upgrade (2026-03-10)
+
+### Overview
+
+A comprehensive audit (see `AirRag-Assement1.md`) identified the three weakest components in the RAG pipeline: embedding model, chunking strategy, and reranker. Each was operating at the lowest quality tier available, compounding to an estimated 30-40% retrieval quality loss. All three were upgraded.
+
+### 13.1 Embedding Model Upgrade
+
+| Property | Before (V2) | After (V3) |
+|----------|------------|------------|
+| Model | BAAI/bge-small-en-v1.5 | **BAAI/bge-m3** |
+| Dimensions | 384 | **1024** |
+| Parameters | 33M | **568M** |
+| VRAM | ~200MB | **~1.2GB** |
+| Context | 512 tokens | **8192 tokens** |
+| Query prefix | None (bug) | **"Represent this sentence for searching relevant passages: "** |
+| Capabilities | Dense only | **Dense + Sparse + ColBERT (dense used)** |
+
+**Key architectural change:** `embed_query()` now prepends a model-specific instruction prefix for query-document asymmetry. `embed_texts()` does NOT prepend (passages don't get prefix). This is critical for bge-family models — without it, retrieval quality degrades ~10-15%.
+
+**File:** `src/airrag/index/embedder.py` — `_QUERY_INSTRUCTION_MODELS` dict maps model names to their query prefixes.
+
+### 13.2 Chunking Strategy Upgrade
+
+| Property | Before (V2) | After (V3) |
+|----------|------------|------------|
+| Library | semchunk | **LangChain RecursiveCharacterTextSplitter** |
+| Counting | Character-based (`len(text)`) | **Token-based (tiktoken cl100k_base)** |
+| Chunk size | 1500 chars (~375 tokens) | **512 tokens** |
+| Overlap | 300 chars (dead code — semchunk ignored it) | **64 tokens (actually implemented)** |
+| Min length | 100 chars | **50 tokens** |
+| Separators | semchunk default | **`["\n\n", "\n", ". ", "? ", "! ", "; ", ", ", " ", ""]`** |
+| Metadata prefix | Embedded in chunk text (polluted vectors) | **Stored in Chunk fields only (not embedded)** |
+
+**Bugs fixed by this upgrade:**
+1. `chunk_overlap` was dead code — semchunk's `chunk()` doesn't accept an overlap parameter
+2. Character counting meant chunks were 4x smaller than intended for token-based models
+3. `[Page X | Chapter Y]` prefix was embedded alongside content, diluting semantic signal
+
+**Dependencies changed:** `semchunk` → `langchain-text-splitters` + `tiktoken`
+
+**File:** `src/airrag/ingest/chunker.py` — full rewrite using `RecursiveCharacterTextSplitter.from_tiktoken_encoder()`
+
+### 13.3 Reranker Upgrade
+
+| Property | Before (V2) | After (V3) |
+|----------|------------|------------|
+| Model | ms-marco-TinyBERT-L-2-v2 | **BAAI/bge-reranker-v2-m3** |
+| Type | FlashRank (ONNX) | **CrossEncoder (sentence-transformers)** |
+| Parameters | ~4MB | **568M (~560MB)** |
+| VRAM | Negligible | **~1.2GB** |
+| NDCG@10 | ~0.35 | **~0.60** |
+| Fallback chain | FlashRank → NoOp | **CrossEncoder → FlashRank → NoOp** |
+
+**The reranker is the last gate before LLM context injection.** A 25-point NDCG improvement means significantly fewer irrelevant chunks survive into the LLM context, directly reducing hallucination.
+
+**File:** `src/airrag/retrieve/reranker.py` — `create_reranker()` factory with 3-tier fallback.
+
+### 13.4 VRAM Budget (V3)
+
+| Component | VRAM |
+|-----------|------|
+| BAAI/bge-m3 (embedding) | ~1.2GB |
+| BAAI/bge-reranker-v2-m3 | ~1.2GB |
+| Docling layout models | ~0.5GB |
+| PyTorch overhead | ~0.3GB |
+| **Total** | **~3.2GB** |
+| **Available (RTX 4070)** | **8.2GB** |
+| **Headroom** | **~5.0GB** |
+
+### 13.5 Updated Technology Stack (V3)
+
+```
+┌─────────────────┬───────────────────────────────────────────────────────────┬────────────────────────────┐
+│    Component    │                        Library                           │        Status              │
+├─────────────────┼───────────────────────────────────────────────────────────┼────────────────────────────┤
+│ Embedding       │ sentence-transformers + BAAI/bge-m3 (1024d)              │ Upgraded V3                │
+├─────────────────┼───────────────────────────────────────────────────────────┼────────────────────────────┤
+│ Chunking        │ LangChain RCTS + tiktoken (512 tokens, 64 overlap)       │ Upgraded V3                │
+├─────────────────┼───────────────────────────────────────────────────────────┼────────────────────────────┤
+│ Reranker        │ BAAI/bge-reranker-v2-m3 (CrossEncoder)                   │ Upgraded V3                │
+├─────────────────┼───────────────────────────────────────────────────────────┼────────────────────────────┤
+│ Vector Store    │ LanceDB (embedded)                                       │ Unchanged                  │
+├─────────────────┼───────────────────────────────────────────────────────────┼────────────────────────────┤
+│ BM25/FTS        │ LanceDB FTS (tantivy)                                    │ Unchanged                  │
+├─────────────────┼───────────────────────────────────────────────────────────┼────────────────────────────┤
+│ Query Expansion │ Custom regex stemming                                    │ Unchanged (P1 backlog)     │
+├─────────────────┼───────────────────────────────────────────────────────────┼────────────────────────────┤
+│ Memory Vectors  │ sqlite-vec                                               │ Unchanged                  │
+├─────────────────┼───────────────────────────────────────────────────────────┼────────────────────────────┤
+│ LLM Client      │ Direct OpenAI/Anthropic/Ollama SDK                       │ Unchanged                  │
+├─────────────────┼───────────────────────────────────────────────────────────┼────────────────────────────┤
+│ API             │ FastAPI                                                  │ Unchanged                  │
+├─────────────────┼───────────────────────────────────────────────────────────┼────────────────────────────┤
+│ UI              │ Gradio                                                   │ Unchanged                  │
+└─────────────────┴───────────────────────────────────────────────────────────┴────────────────────────────┘
+```
+
+---
+
+## 14. GPU-Accelerated Document Parsing (2026-03-10)
+
+### Problem
+
+With Docling's image/chart features disabled, the system was **text-only** — images, diagrams, and charts were silently dropped during parsing. Enabling these features on CPU took 35+ minutes for an 800-page document because Docling runs 5 deep learning models per page.
+
+### Root Cause
+
+The Docling parser had **zero GPU acceleration configured**:
+- No `AcceleratorOptions` set (defaulted to CPU)
+- No OCR engine specified (defaulted to slow auto-detection)
+- No Flash Attention 2 enabled
+- No batch processing configured
+- Image features explicitly disabled to avoid the CPU slowdown
+
+### Solution: Quality Levels + GPU Acceleration
+
+Three configurable quality levels, all GPU-accelerated:
+
+| Level | Features | Models Running | Estimated Speed (800pg) |
+|-------|----------|---------------|------------------------|
+| **fast** | Text + tables, no OCR | Layout + TableFormer | ~1-2 min |
+| **standard** | + OCR (RapidOCR/ONNX) | Layout + TableFormer + RapidOCR | ~3-5 min |
+| **full** | + image/chart descriptions | Layout + TableFormer + RapidOCR + PictureClassifier + PictureDescriber | ~5-10 min |
+
+### GPU Acceleration Details
+
+```python
+AcceleratorOptions(
+    device="auto",                    # Auto-detect: CUDA → MPS → CPU
+    num_threads=8,                    # CPU threads for non-GPU ops
+    cuda_use_flash_attention2=True,   # RTX 40-series optimization (if flash-attn installed)
+)
+
+RapidOcrOptions(
+    backend="onnxruntime",            # Much faster than EasyOCR
+    lang=["en"],
+)
+```
+
+### Configuration
+
+**TOML:**
+```toml
+[parser]
+backend = "docling"
+quality = "standard"    # "fast" | "standard" | "full"
+```
+
+**UI:** New "Parse Quality" dropdown (Docling only): Fast / Standard / Full
+
+**API:** `POST /documents/upload` accepts `parser_quality` parameter
+
+### Files Modified
+- `src/airrag/config.py` — `ParserConfig.quality` field
+- `src/airrag/ingest/parsers/docling_parser.py` — GPU acceleration, RapidOCR, quality levels
+- `src/airrag/ingest/parser.py` — passes `quality` to Docling
+- `src/airrag/index/indexer.py` — accepts `parser_quality` param
+- `src/airrag/api/server.py` — `parser_quality` on upload endpoint
+- `ui/app.py` — quality dropdown
+
+### Image Handling in Full Mode
+
+In `quality="full"`, Docling's built-in vision model generates text descriptions of images. These descriptions flow through the existing text pipeline:
+
+```
+PDF Image → Docling PictureDescriber → Text Description → Chunk (chunk_type="image") → Embed → LanceDB → Searchable
+```
+
+This means queries like "What was the diagram on ReLU?" can find the image's text description via semantic search. The description is generated locally (no API cost).
+
+### Dependencies Required
+- `rapidocr-onnxruntime>=1.0.0` — fast OCR engine (installed in openrag env)
+- `flash-attn` — optional, ~20-30% speedup on transformer inference (not installed, gracefully skipped)
+
+---
+
+## 15. Audit Findings — Outstanding Issues (2026-03-10)
+
+### Resolved by V3 Upgrade
+
+| # | Issue | Resolution |
+|---|-------|-----------|
+| P1 #6 | Embedding model outdated + no query prefix | **Fixed** — bge-m3 + query instruction prefix |
+| P1 #8 | Chunk overlap is dead code | **Fixed** — LangChain RCTS implements real overlap |
+| P1 #9 | Character-counting tokenizer | **Fixed** — tiktoken token counting |
+| P1 #10 | Reranker is weakest available | **Fixed** — bge-reranker-v2-m3 (NDCG ~0.60) |
+| P2 #25 | Metadata prefix embedded with content | **Fixed** — stored in Chunk fields only |
+
+### Still Outstanding
+
+**P0 — Critical (must fix before deployment):**
+
+| # | Issue | File | Status |
+|---|-------|------|--------|
+| 1 | Global mutable state (no concurrency safety) | server.py, ui/app.py | Open |
+| 2 | `_pending_chunks` shared state (parallel indexing corrupts data) | knowledge_store.py | Open |
+| 3 | `asyncio.run()` per message destroys event loop | ui/app.py | Open |
+| 4 | No transaction boundaries in indexing | indexer.py | Open |
+| 5 | SQLite no write locking | knowledge_store.py, state_store.py | Open |
+
+**P1 — Significant (quality/reliability):**
+
+| # | Issue | File | Status |
+|---|-------|------|--------|
+| 7 | Same embedding for all query variants (dense leg broken) | rag_search.py | Open |
+| 11 | Streaming variant lacks self-reflection | engine.py | Open |
+| 12 | FTS full rebuild per document | indexer.py | Open |
+| 13 | Token estimation 1:4 ratio (tiktoken now available) | context.py | Open |
+| 14 | No relevance threshold on retrieval | rag_search.py | Open |
+| 15 | Document upload blocks event loop | server.py | Open |
+| 16 | `search_hybrid()` dead code in KnowledgeStore | knowledge_store.py | Open |
+| 17 | Cache O(N) full table scan | knowledge_store.py | Open |
+
+**P2 — Operational:**
+
+| # | Issue | File | Status |
+|---|-------|------|--------|
+| 18 | No observability (metrics, tracing) | Everywhere | Open |
+| 19 | No auth/authz | server.py | Open |
+| 20 | Fire-and-forget memory extraction | engine.py | Open |
+| 21 | Vision detection broken ("o" in model) | client.py | Open |
+| 22 | Anthropic streaming drops tool messages | client.py | Open |
+| 23 | Local streaming is fake | client.py | Open |
+| 28 | Dead code: LLMQueryRewriter, HybridQueryExpander, search_hybrid() | Various | Open |
+
+---
+
+## 16. VRAM Management — 8GB GPU Fixes (Session 8)
+
+### Problem
+
+CUDA OOM during embedding step on RTX 4070 8GB. Root causes:
+
+1. **Duplicate reranker**: `rag_search` and `analyze_data` each created their own `RAGSearchPipeline`, each loading `BAAI/bge-reranker-v2-m3` CrossEncoder (~2.1GB each = 4.2GB total)
+2. **Parser models not freed**: Docling's layout/OCR/table models stayed in VRAM after parsing, competing with embedder
+3. **Oversized batches**: `EMBED_BATCH_SIZE=500` + `embed_texts(batch_size=128)` caused large VRAM spikes
+
+### Solution
+
+```
+Fix 1: Shared RAGSearchPipeline
+  - ui/app.py + api/server.py create ONE pipeline, pass to both tool creators
+  - Savings: ~2.1GB (eliminated duplicate CrossEncoder)
+
+Fix 2: GPU cache clearing in indexer.py
+  - gc.collect() + torch.cuda.empty_cache() after parsing, before embedding
+  - Frees Docling/Marker GPU models from VRAM
+  - Savings: ~300MB-1GB
+
+Fix 3: Reduced batch sizes
+  - EMBED_BATCH_SIZE: 500 → 64
+  - embed_texts default: 128 → 32
+  - Reranker: added batch_size=32 for scoring
+  - Savings: ~1.5-2.5GB peak reduction
+```
+
+### VRAM Budget (RTX 4070 8GB)
+
+| Component | Size | Lifetime |
+|-----------|------|----------|
+| Embedder (bge-m3) | ~2.1GB | Session (always loaded) |
+| Reranker (bge-reranker-v2-m3) | ~2.1GB | Session (single shared instance) |
+| Embedding batch working memory | ~0.4GB | Per-batch (64 chunks × 32 encode) |
+| **Total during query** | **~4.6GB** | Fits 8GB with headroom |
+| Docling models (during parse only) | ~1GB | Freed before embedding |
+
+### Real-World Pipeline Tests
+
+`tests/test_pipeline_real.py` — 32 tests that catch VRAM and wiring bugs:
+- Verifies shared pipeline wiring in UI and API code
+- Tests real embedder/reranker VRAM usage fits 8GB
+- Full parse→chunk→embed→store→search pipeline with real files
+- Regression test for FTS index (BM25 bug)
+- Config validation, parser imports, batch size assertions
+
+---
+
+## 17. LLM Tool Calling Requirements
+
+### Minimum Model Size for Function Calling
+
+| Model | Params | Tool Calling | Notes |
+|-------|--------|-------------|-------|
+| llama3.2:1b | 1B | BROKEN | Dumps raw tool definitions as response |
+| deepseek-r1:1.5b | 1.5B | Not tested | Reasoning model, may not support tools |
+| qwen3.5:4b | 4B | Expected OK | Smallest viable for tool use |
+| qwen3.5:9b | 9B | Recommended | Good balance of quality + speed |
+| qwen3-vl:8b | 8B | Vision + tools | Best for multimodal documents |
+
+AirRAG requires proper JSON function calling — the agent's ReAct loop depends on structured tool calls. Models under ~3B parameters cannot reliably produce correct tool call JSON via Ollama's OpenAI-compatible endpoint.
