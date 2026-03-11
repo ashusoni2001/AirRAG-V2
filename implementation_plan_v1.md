@@ -1486,10 +1486,10 @@ CREATE VIRTUAL TABLE vec_memories USING vec0(embedding float[384]);
 | Excel/CSV parser | — | **Build new** |
 | Image parser | — | **Build new** |
 | Markdown/HTML/TXT parsers | — | **Build new** |
-| Chunker (text) | OpenRAG `ingest/chunker.py` | **Port + extend** for table/image awareness |
-| Embedder (FastEmbed) | OpenRAG `index/embedder.py` | **Port directly** |
+| Chunker (text) | OpenRAG `ingest/chunker.py` | **Replaced** — Docling HybridChunker (Session 11) + RCTS fallback |
+| Embedder (FastEmbed) | OpenRAG `index/embedder.py` | **Upgraded** — BAAI/bge-m3 1024d GPU (Session 7) |
 | HybridRetriever (BM25+Dense+RRF) | OpenRAG `retrieve/retriever.py` | **Port + add** document filtering |
-| FlashRank reranker | OpenRAG `retrieve/reranker.py` | **Port directly** |
+| FlashRank reranker | OpenRAG `retrieve/reranker.py` | **Upgraded** — BAAI/bge-reranker-v2-m3 CrossEncoder (Session 7) |
 | Query expander | OpenRAG `retrieve/query_expander.py` | **Port directly** |
 | Semantic cache | OpenRAG `generate/cache.py` | **Port + adapt** for new store layout |
 | LlamaCpp LLM | OpenRAG `generate/llm.py` | **Port → becomes** `LlamaCppProvider` |
@@ -1633,7 +1633,61 @@ products, and make informed decisions.
 
 ---
 
-*Document version: v1.0*
+---
+
+## 15. Production Readiness — Chunking & Retrieval Quality (Sessions 10-11)
+
+### Completed (Session 11)
+
+| # | Task | File(s) | Status |
+|---|------|---------|--------|
+| 15.1 | Docling HybridChunker integration | `indexer.py`, `docling_parser.py` | [x] |
+| 15.2 | Minimum chunk size filter | `indexer.py` — `_filter_short_chunks()` | [x] |
+| 15.3 | Maximum chunk size enforcement | `indexer.py` — `_split_oversized_chunks()` | [x] |
+| 15.4 | Noise label filtering (page headers/footers/ToC) | `indexer.py` — `_docling_chunk()` | [x] |
+| 15.5 | Embedding failure cleanup (zombie state prevention) | `indexer.py` — try/except around embed loop | [x] |
+| 15.6 | Re-ingestion + diagnostic comparison | ML Book + Jane Eyre verified | [x] |
+
+### Phase 1 — Immediate (Next Session)
+
+| # | Task | File(s) | Status |
+|---|------|---------|--------|
+| 15.7 | Make HybridChunker default for auto backend | `indexer.py` — `_should_use_docling_chunker()` | [ ] |
+| 15.8 | Fix page attribution (multi-page chunks) | `indexer.py` — `_docling_chunk()` metadata | [ ] |
+| 15.9 | Clean chapter/heading extraction | `indexer.py` — post-process headings | [ ] |
+
+### Phase 2 — This Week
+
+| # | Task | File(s) | Status |
+|---|------|---------|--------|
+| 15.10 | Evaluation framework (30-40 Q&A pairs, MRR/recall) | `tests/eval/` — NEW | [ ] |
+| 15.11 | Token-accurate size checks (tiktoken) | `indexer.py` — replace 4x approximation | [ ] |
+| 15.12 | Confidence threshold (min reranker score) | `reranker.py`, `retriever.py` | [ ] |
+
+### Phase 3 — Next Week
+
+| # | Task | File(s) | Status |
+|---|------|---------|--------|
+| 15.13 | Context overlap between chunks | `indexer.py` — post-processing overlap | [ ] |
+| 15.14 | Code chunk OCR cleanup | `indexer.py` — regex fix for code chunks | [ ] |
+| 15.15 | Content-hash deduplication | `knowledge_store.py` — skip duplicate chunks | [ ] |
+
+### Key Metrics After Session 11
+
+| Metric | Before (Session 10) | After (Session 11) | Target |
+|--------|---------------------:|--------------------:|-------:|
+| Noise chunks (<100 chars) | 155 | **0** | 0 |
+| Oversized chunks (>5000 chars) | 20 | **0** | 0 |
+| Page coverage (ML Book) | 79.3% | **89.0%** | >95% |
+| Page coverage (Jane Eyre) | 71.7% | **82.5%** | >95% |
+| Min chunk size (chars) | 16 | **204** | >150 |
+| Max chunk size (chars) | 21,459 | **2,216** | <3000 |
+| Chunks in sweet spot (1K-2K) | ~40-55% | **61-88%** | >80% |
+
+---
+
+*Document version: v1.1*
 *Created: 2026-03-09*
+*Updated: 2026-03-11 (Session 11 — HybridChunker integration + production readiness)*
 *Project: AirRAG-V2*
 *Source: OpenRAG (E:\ML_WORK\ML_WORK\OpenRAG)*

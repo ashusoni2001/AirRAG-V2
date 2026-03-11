@@ -1,0 +1,893 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "created": "2026-03-11",
+    "source_documents": [
+      "testing.pdf"
+    ],
+    "notes": "Questions sourced from KORG Pa1000 User Manual PDF (1082 pages), NOT from chunks. Ground truth chunk IDs to be populated after index verification."
+  },
+  "questions": [
+    {
+      "id": "pa_factual_001",
+      "question": "What type of keyboard does the KORG Pa1000 have, and how many keys does it have?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1507,
+        3060,
+        1855
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "61",
+        "semi-weighted",
+        "keyboard"
+      ],
+      "reference_answer": "The KORG Pa1000 has a naturally responsive 61-note semi-weighted keyboard, designed for musicians of all levels from beginners to demanding keyboard players.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_002",
+      "question": "What is the name of KORG's sound engine used in the Pa1000?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1508,
+        3060
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "EDS-X",
+        "Enhanced Definition Synthesis",
+        "eXpanded"
+      ],
+      "reference_answer": "The Pa1000 uses KORG's proprietary EDS-X (Enhanced Definition Synthesis-eXpanded) sound engine, which allows for fine detail to be accurately reproduced.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_003",
+      "question": "What happens to the integrated speakers when headphones are plugged into the Pa1000?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1522,
+        1531,
+        1530
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "speakers",
+        "deactivated",
+        "automatically",
+        "headphones"
+      ],
+      "reference_answer": "When connecting headphones to the PHONES connector, the integrated speakers are automatically deactivated.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_004",
+      "question": "What is the recommended headphone impedance range for the Pa1000?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1531,
+        3063,
+        3064
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "16",
+        "200",
+        "ohms",
+        "50",
+        "suggested"
+      ],
+      "reference_answer": "You can use headphones with an impedance of 16-200 Ohms, with 50 Ohms suggested.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_005",
+      "question": "How long should you keep the POWER button pressed to turn off the Pa1000?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1535,
+        3058,
+        1495
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "one second",
+        "power",
+        "standby",
+        "shutdown"
+      ],
+      "reference_answer": "Keep the POWER button pressed for about one second, then release it when the screen appears dimmed. The shutdown procedure will begin and last for a few seconds.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_006",
+      "question": "What is the DNC system in the Pa1000, and what does it allow performers to do?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1508,
+        3060
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "DNC",
+        "Defined Nuance Control",
+        "nuances",
+        "articulation"
+      ],
+      "reference_answer": "DNC stands for Defined Nuance Control. It allows the performer to accurately and expressively introduce the most subtle nuances and sound articulation, such as the growl of a saxophone, breath elements in trumpet/clarinet/harmonica, and authenticity to pizzicato and bowed sounds.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_007",
+      "question": "How do you access the Demo mode on the Pa1000?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1538,
+        1582,
+        2649
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "DEMO",
+        "buttons",
+        "together"
+      ],
+      "reference_answer": "Press the DEMO buttons together to access the Demo mode. You can then choose Songs, Sounds, or Styles demos, or let all Demo Songs play back automatically.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_008",
+      "question": "After how many minutes does the Pa1000 automatically enter standby mode?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1535,
+        2647,
+        1495
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "twenty",
+        "20",
+        "minutes",
+        "standby",
+        "automatic"
+      ],
+      "reference_answer": "Pa1000 may automatically enter standby after twenty minutes of not being used, to save power and help preserve the environment. This feature can be disabled.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_009",
+      "question": "What is the function of the Display Hold parameter on the Pa1000?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1549,
+        1557,
+        2639
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Display Hold",
+        "Select window",
+        "open",
+        "close",
+        "automatically"
+      ],
+      "reference_answer": "The Display Hold parameter controls whether Select windows stay open until you press EXIT (when on) or automatically close after you select something (when off). It can be configured in the Global settings.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_010",
+      "question": "How do you adjust the display brightness on the Pa1000?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1706,
+        2760,
+        1544
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "MENU",
+        "VALUE",
+        "brightness"
+      ],
+      "reference_answer": "Keep the MENU button pressed, and use the VALUE control to adjust the display brightness.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_011",
+      "question": "What MIDI channel is used by the Tablet MIDI Preset for SongBook Entry selection?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1660,
+        2699,
+        1662
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "channel",
+        "16",
+        "tablet",
+        "MIDI",
+        "preset"
+      ],
+      "reference_answer": "The Tablet MIDI Preset programs MIDI channel #16 for SongBook Entry selection.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_012",
+      "question": "What are the two USB ports available on the KORG Pa1000 for MIDI communication?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        2688,
+        2696,
+        2694
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "USB DEVICE",
+        "USB HOST",
+        "MIDI",
+        "Type-A",
+        "Type-B"
+      ],
+      "reference_answer": "The Pa1000 has a USB DEVICE port (Type-B, for connecting to a computer/tablet) and a USB HOST port (Type-A, for connecting external controllers). After installing the KORG USB-MIDI Driver, the computer sees Pa1000 KEYBOARD and Pa1000 SOUND ports.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_multi_001",
+      "question": "Describe the complete procedure for starting and stopping automatic accompaniment using Synchro Start and Synchro Stop together.",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1576,
+        2621,
+        1584
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "SYNCHRO",
+        "START",
+        "STOP",
+        "chord",
+        "automatically",
+        "keyboard"
+      ],
+      "reference_answer": "First, press the SYNCHRO > START button to light up its indicator. Then press the SYNCHRO > STOP button so both START and STOP indicators are lit. Play a chord to automatically start the accompaniment and keep the keys pressed. Lift your hands from the keyboard to automatically stop the accompaniment. To deactivate, press SYNCHRO > START and/or SYNCHRO > STOP buttons to turn both indicators off.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_multi_002",
+      "question": "Explain the full process of creating a new SongBook Entry on the Pa1000, including choosing styles, sounds, and saving.",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1681,
+        1674,
+        1761
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "SongBook",
+        "Entry",
+        "Style",
+        "Song",
+        "Keyboard Set",
+        "Pads",
+        "Write"
+      ],
+      "reference_answer": "Go to Style Play or Song Play mode. Select the Style or Song. Choose Keyboard Sounds, Effects, and Pads. Keep the SONGBOOK button pressed for about one second to create a new Entry. The Write Song dialog appears where you can edit the name. Touch OK to save. A snapshot of the current settings is saved including Keyboard and Accompaniment Sounds, Effects, Volume levels, Play/Mute status, Split status, Octave, Master Transpose, selected Style Element, Keyboard Sets, Pads, and Voice/Guitar Preset.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_multi_003",
+      "question": "How does the Auto Fill function work on the Pa1000, and what are the three Auto Fill modes?",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1581,
+        3054
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Auto Fill",
+        "Current Variation",
+        "Target Variation",
+        "Smart"
+      ],
+      "reference_answer": "The Auto Fill function automatically selects a Fill when you choose a Variation. There are three modes: (1) Current Variation - selects the Fill with the same number as the previous Variation; (2) Target Variation - selects the Fill with the same number as the target Variation; (3) Smart - tries to make transitions smoother, e.g., going from Variation 1 to 4 selects Fill 3. Configure it at Global > Mode Preferences > Style 1.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_multi_004",
+      "question": "Describe the procedure for configuring a MIDI Control channel for remotely selecting SongBook Entries.",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1663,
+        1664,
+        2737
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Control channel",
+        "MIDI",
+        "NRPN",
+        "CC#99",
+        "CC#98",
+        "SongBook"
+      ],
+      "reference_answer": "Go to Global > MIDI > General Controls and choose a MIDI Preset. Then go to Global > MIDI > MIDI In Channel and assign the Control option to a MIDI channel (usually a higher-numbered one like #16). Go to Global > MIDI > MIDI Out Channel and assign Control to the same channel. Save to a MIDI Preset. To select entries, send NRPN CC#99 (MSB, value 2) and CC#98 (LSB, value 64) as initialization, then send CC#06 (Data Entry MSB) for thousands/hundreds and CC#38 (Data Entry LSB) for tens/units.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_multi_005",
+      "question": "Explain how to set up and use a Set List in Tile View on the Pa1000, including how songs are assigned to buttons.",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1669,
+        1666,
+        1668
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Set List",
+        "Tile View",
+        "SET LIST",
+        "buttons",
+        "pages",
+        "nine"
+      ],
+      "reference_answer": "Go to SongBook > Set List page (press SET LIST button). Select Tile View via Preferences in the page menu. Use the List pop-up menu to select a Set List. Songs are organized in pages of nine, each matching the SET LIST buttons. Use the page indicator to navigate pages. Press SET LIST buttons to choose songs, or touch tiles in the display. Use START/STOP or PLAY/STOP to control playback.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_multi_006",
+      "question": "How does the Amplitude Envelope (Amp EG) work in the Pa1000's Sound editor, including its four level parameters and four time parameters?",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        2070,
+        1746,
+        2072
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Amp EG",
+        "Start",
+        "Attack",
+        "Break",
+        "Sustain",
+        "Decay",
+        "Slope",
+        "Release"
+      ],
+      "reference_answer": "The Amp EG has four Level parameters: Start (volume at note-on), Attack (volume after attack time), Break Point (volume after decay time), and Sustain (maintained until note-off). It has four Time parameters: Attack (time from note-on to attack level), Decay (time from attack to break point), Slope (time from break point to sustain), and Release (time from note-off to zero). These can be modulated via AMS sources and velocity.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_comparison_001",
+      "question": "What is the difference between Intro 1, Intro 2, and Intro 3 (Count In) in the Pa1000's Style system?",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1577,
+        2735,
+        1584
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Intro 1",
+        "Intro 2",
+        "Intro 3",
+        "Count In",
+        "prerecorded",
+        "chord"
+      ],
+      "reference_answer": "Intro 1 plays a short sequence with a prerecorded chord sequence and melody. Intro 2 plays on the chord recognized on the keyboard. Intro 3 (Count In) is usually a one-bar Count In.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_comparison_002",
+      "question": "Compare the Tile View and List View for Set Lists on the Pa1000.",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1666,
+        1669,
+        1671
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Tile View",
+        "List View",
+        "SET LIST buttons",
+        "pages",
+        "nine"
+      ],
+      "reference_answer": "In Tile View, songs are shown as pages of tiles (nine per page) and assigned to the SET LIST buttons on the control panel, allowing button-based selection. In List View, all songs are shown in a plain list and are NOT assigned to the SET LIST buttons. You switch between views via the Preferences dialog in the page menu.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_comparison_003",
+      "question": "What is the difference between Variations and Fills in the Pa1000's Style system?",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1579,
+        1578,
+        1581
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Variation",
+        "Fill",
+        "density",
+        "bridge",
+        "transition"
+      ],
+      "reference_answer": "Variations are used for verses, choruses, bridges or specials. They have growing density and loudness from Variation 1 (sparsest/quietest) to Variation 4 (densest/loudest). Fills are transitional phrases used for smoothly bridging between different song sections. Their density is similar to the same-numbered Variations (e.g., Fill 2 has similar density to Variation 2).",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_comparison_004",
+      "question": "How do insert effects (IFX) differ from master effects (MFX) in the Pa1000?",
+      "category": "comparison",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        2224,
+        1719,
+        2225
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "insert",
+        "master",
+        "IFX",
+        "MFX",
+        "serial",
+        "parallel",
+        "send"
+      ],
+      "reference_answer": "Insert effects (IFX) process individual Sounds directly in series. Master effects (MFX) are set in parallel by default, receiving signals from multiple channels via Send controls (0-127). Master effects can be chained in serial by using the FX2 to FX1 parameter, which sends MFX2 output back to MFX1 input (useful for sending delay into reverb). The Wet/Dry mix should generally not be changed for insert effects. For master effects, individual channel send levels control the amount of effect per Sound.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_table_001",
+      "question": "What are the available LFO waveforms in the Pa1000's Sound editor?",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        2847,
+        2439
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Triangle",
+        "Saw",
+        "Square",
+        "Sine",
+        "Guitar",
+        "Random",
+        "Exponential"
+      ],
+      "reference_answer": "The available LFO waveforms include: Triangle (0, 90, random phase), Sawtooth (Saw 0, Saw 180), Square, Sine, Guitar vibrato, Exponential Triangle, Exponential Saw Down, Exponential Saw Up, Step Triangle (4, 6 steps), Step Saw (4, 6 steps), and Random types (Random1 S/H with fixed intervals, Random2 S/H with random levels and intervals, Random3 S/H with alternating levels at random intervals, and Random4-6 Vector types that cause smooth changes).",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_table_002",
+      "question": "What are the SongBook Entry type icons and their meanings on the Pa1000?",
+      "category": "table",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1624,
+        3061,
+        3063
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Style-based",
+        "MIDI Song",
+        "MP3 Song",
+        "Direct"
+      ],
+      "reference_answer": "The SongBook Entry types are: Style-based Entry (selects a Style and switches to Style Play mode), MIDI Song-based Entry (selects a Song and switches to Song Play mode), MP3 Song-based Entry (selects a Song and switches to Song Play mode), and Direct Entry (surrounded by a bright frame).",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_table_003",
+      "question": "What are the different columns available in the SongBook list, and how can you sort by them?",
+      "category": "table",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1650,
+        1651,
+        1647
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Type",
+        "Name",
+        "Genre",
+        "Key",
+        "Bpm",
+        "Meter",
+        "Num",
+        "sort",
+        "Columns"
+      ],
+      "reference_answer": "The SongBook list columns include Type, Name, Genre, Key, Bpm, Meter, and Num. You can sort by touching the label on top of the list; touching the same label again switches between ascending and descending order. Due to space constraints, not all columns are visible at once. You can choose which columns to show via the Preferences dialog using the Columns menu.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_table_004",
+      "question": "What are the Amp EG Level parameters and their functions in the Pa1000 Sound editor?",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        2070,
+        2049,
+        1746
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Start",
+        "Attack",
+        "Break",
+        "Sustain",
+        "note-on",
+        "note-off"
+      ],
+      "reference_answer": "The Amp EG Level parameters are: Start (volume level at note-on, set high for loud beginning), Attack (volume reached after attack time), Break Point (volume reached after decay time), and Sustain (volume maintained from after slope time until note-off). All Level parameters range from -99 to +99.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_negation_001",
+      "question": "Can Program Change numbers be hidden from the Sound Select window on the Pa1000?",
+      "category": "negation",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        2640,
+        2641,
+        2642
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Program Change",
+        "Show",
+        "checkbox",
+        "Global",
+        "Interface"
+      ],
+      "reference_answer": "Yes, Program Change numbers can be shown or hidden in the Sound Select window by selecting or deselecting the Program Change > Show checkbox at Global > General Controls > Interface. However, Program Change numbers are always shown in the various Track Info areas regardless of this setting.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_negation_002",
+      "question": "Does the Pa1000 allow saving changes to Factory Voice/Guitar Presets?",
+      "category": "negation",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        2218,
+        1558,
+        1705
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Factory",
+        "cannot",
+        "User",
+        "Voice/Guitar Preset"
+      ],
+      "reference_answer": "No, changes can normally only be saved onto User Voice/Guitar Presets. They cannot be saved onto Factory Voice/Guitar Presets.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_negation_003",
+      "question": "What happens when the Style Tracks Play/Mute lock is closed on the Pa1000?",
+      "category": "negation",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        2645,
+        1674,
+        1774
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "lock",
+        "Style",
+        "Play/Mute",
+        "does not change",
+        "mute"
+      ],
+      "reference_answer": "When the Style Tracks Play/Mute lock is closed, choosing a different Style does not change the Play/Mute status of the accompaniment tracks. This allows you to, for example, keep the bass track off during a whole show to allow a live bassist to play, or mute all Acc tracks to only play with Drum and Bass tracks.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_paraphrased_001",
+      "question": "How can I make a real-sounding copy of my singing voice on the Pa1000?",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        2212
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Double",
+        "overdub",
+        "humanization",
+        "unison"
+      ],
+      "reference_answer": "Use the Double effect, which simulates a vocalist overdubbing their vocal part multiple times. Unlike simple detune or micro-shift, Double creates up to two overdubbed versions using Humanization technology with pitch and timing variations. Configure it via Style Play/Song Play > Voice Preset > Harmony/Double page, selecting a Voice Preset with Double.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_paraphrased_002",
+      "question": "How do I organize my concert song list on the Pa1000 so I can quickly switch between songs during a live show?",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1668,
+        1671,
+        1669
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Set List",
+        "SongBook",
+        "Tile View",
+        "SET LIST buttons",
+        "gig"
+      ],
+      "reference_answer": "Use the SongBook's Set List feature. Create a Set List with your concert songs. In Tile View, songs are assigned to SET LIST buttons on the control panel (nine per page). Press the SET LIST button, select your list, and navigate pages. Each song recalls its associated Style/Song, Keyboard Sets, Pads, and Voice/Guitar Preset with a single button press.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_paraphrased_003",
+      "question": "What's the best way to make the Pa1000 automatically play a transition when I switch between verse patterns?",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1581,
+        3054,
+        1807
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Auto Fill",
+        "Variation",
+        "Fill",
+        "transition"
+      ],
+      "reference_answer": "Use the Auto Fill function by pressing the AUTO FILL button. When enabled, pressing a VARIATION button automatically selects an appropriate Fill before transitioning. You can configure the Auto Fill mode (Current Variation, Target Variation, or Smart) at Global > Mode Preferences > Style 1.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_paraphrased_004",
+      "question": "How do I make the Pa1000's sounds respond to how hard I press the keys?",
+      "category": "paraphrased",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        2068,
+        2071,
+        2016
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "velocity",
+        "Amp Modulation",
+        "Velocity Intensity",
+        "volume"
+      ],
+      "reference_answer": "In the Sound editor, go to Sound > Amp > Modulation page and adjust the Velocity Intensity parameter (-99 to +99). With positive values, the volume increases as you play more strongly. With negative values, the volume decreases as you play more strongly. You can also program keyboard velocity and aftertouch response in the Controllers section.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_adversarial_001",
+      "question": "How many GB of sample RAM does the KORG Pa1000 come with?",
+      "category": "adversarial",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        2120,
+        2121,
+        2100
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "sample",
+        "RAM",
+        "memory"
+      ],
+      "reference_answer": "The manual describes the Pa1000 as having 'vast user memory' for sounds and samples, but does not specify the exact GB of sample RAM. The specs section would need to be consulted for specific memory figures.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_adversarial_002",
+      "question": "Can the Pa1000 connect to Bluetooth speakers for wireless audio output?",
+      "category": "adversarial",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1532,
+        3063,
+        2166
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "audio output",
+        "AUDIO OUT",
+        "jack",
+        "connectors"
+      ],
+      "reference_answer": "The manual does not mention Bluetooth audio capability. The Pa1000's audio outputs use wired connections: unbalanced (TS) 6.35mm / 1/4-inch jack connectors (AUDIO OUT), headphone output (PHONES connector), and integrated speakers. There is no mention of wireless audio output.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_adversarial_003",
+      "question": "What is the maximum polyphony of the Pa1000 when all effects are active?",
+      "category": "adversarial",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        2002,
+        2023,
+        2003
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "polyphony"
+      ],
+      "reference_answer": "The introductory sections of the manual do not specify the maximum polyphony figure. This technical specification would be found in the Specs appendix section of the manual.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_unanswerable_001",
+      "question": "What is the retail price of the KORG Pa1000 in the United States?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "pa_unanswerable_002",
+      "question": "When was the KORG Pa1000 first released to the market?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "pa_unanswerable_003",
+      "question": "How does the Pa1000 compare to the Yamaha PSR-SX900 in terms of sound quality?",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "pa_unanswerable_004",
+      "question": "What third-party software is recommended for syncing the Pa1000 SongBook with a tablet?",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "pa_unanswerable_005",
+      "question": "What is the weight of the KORG Pa1000 without the music stand?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    }
+  ]
+}

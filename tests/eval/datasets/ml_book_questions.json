@@ -1,0 +1,1008 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "created": "2026-03-11",
+    "source_documents": [
+      "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+    ],
+    "notes": "Questions sourced from original PDF, NOT from chunks. Ground truth chunk IDs to be populated after index verification."
+  },
+  "questions": [
+    {
+      "id": "ml_factual_001",
+      "question": "What is Tom Mitchell's formal definition of Machine Learning?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        18,
+        518,
+        67
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "experience",
+        "task",
+        "performance",
+        "measure",
+        "improves"
+      ],
+      "reference_answer": "Tom Mitchell's 1997 definition states: 'A computer program is said to learn from experience E with respect to some task T and some performance measure P, if its performance on T, as measured by P, improves with experience E.'",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_002",
+      "question": "How many features does the MNIST dataset have and how is it split into training and test sets?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        133,
+        740,
+        537
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "784",
+        "28",
+        "pixels",
+        "60000",
+        "10000",
+        "70000"
+      ],
+      "reference_answer": "The MNIST dataset contains 70,000 images of handwritten digits, each 28x28 pixels, giving 784 features per image. Each pixel has an intensity value from 0 (white) to 255 (black). It is split into 60,000 training images and 10,000 test images.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_003",
+      "question": "What is the Normal Equation for linear regression and what is its computational complexity?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        172,
+        331,
+        332
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "theta",
+        "inverse",
+        "transpose",
+        "complexity",
+        "n"
+      ],
+      "reference_answer": "The Normal Equation is: theta_hat = (X^T . X)^(-1) . X^T . y. Its computational complexity is O(n^2.4) to O(n^3) for inverting the n x n matrix, and linear O(m) with respect to the number of training instances. Doubling the number of features multiplies computation time by roughly 5.3 to 8 times.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_004",
+      "question": "What is the No Free Lunch theorem in machine learning?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        55,
+        753,
+        366
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "david wolpert",
+        "1996",
+        "no assumption",
+        "no reason",
+        "prefer",
+        "model"
+      ],
+      "reference_answer": "The No Free Lunch (NFL) theorem was proposed by David Wolpert in 1996. It states that if you make absolutely no assumption about the data, there is no reason to prefer one model over any other. There is no model that is guaranteed to work better on all possible datasets.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_005",
+      "question": "What is the difference between Batch Gradient Descent, Stochastic Gradient Descent, and Mini-batch Gradient Descent?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        181,
+        184,
+        702
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "whole",
+        "training set",
+        "one",
+        "random",
+        "instance",
+        "mini-batch"
+      ],
+      "reference_answer": "Batch Gradient Descent uses the whole training set to compute gradients at each step, making it slow for large datasets but supporting no out-of-core learning. Stochastic Gradient Descent picks one random instance per step, is faster, supports out-of-core learning, and can escape local minima via its randomness. Mini-batch Gradient Descent computes gradients on small random sets called mini-batches, combining advantages of both approaches.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_006",
+      "question": "What are the differences between Ridge Regression, Lasso Regression, and Elastic Net?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        703,
+        198,
+        200
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "l2",
+        "l1",
+        "ridge",
+        "lasso",
+        "elastic",
+        "sparse",
+        "feature selection"
+      ],
+      "reference_answer": "Ridge Regression (Tikhonov regularization) adds an l2 norm penalty term (alpha * sum of squared weights) to the cost function. Lasso Regression uses an l1 norm penalty (alpha * sum of absolute weights), which tends to eliminate weights of least important features, producing a sparse model with automatic feature selection. Elastic Net mixes both: a ratio r controls the blend where r=0 is Ridge and r=1 is Lasso. Elastic Net is preferred over Lasso when features outnumber training instances or when features are strongly correlated.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_007",
+      "question": "What is the Gini impurity formula used in Decision Trees?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        248,
+        251,
+        430
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "gini",
+        "1",
+        "sum",
+        "ratio",
+        "class",
+        "squared"
+      ],
+      "reference_answer": "Gini impurity is calculated as: G_i = 1 - sum(p_{i,k}^2) where p_{i,k} is the ratio of class k instances among the training instances in the i-th node. For example, a depth-2 left node with 0 Setosa, 49 Versicolor, and 5 Virginica out of 54 instances has Gini = 1 - (0/54)^2 - (49/54)^2 - (5/54)^2 = 0.168.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_008",
+      "question": "What is the CART algorithm and what type of trees does it produce?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        252,
+        364,
+        723
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "classification",
+        "regression",
+        "binary",
+        "greedy",
+        "single feature",
+        "threshold"
+      ],
+      "reference_answer": "CART (Classification And Regression Tree) is the algorithm used by Scikit-Learn for Decision Trees. It produces only binary trees (nodes always have exactly two children). It works by splitting using a single feature k and threshold t_k to minimize impurity at each step. It is a greedy algorithm — it searches for the optimal split at the current level without considering whether it will lead to the best tree overall.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_009",
+      "question": "What is the California housing dataset used in the book and how many instances does it contain?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        61,
+        60
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "california",
+        "census",
+        "1990",
+        "20640"
+      ],
+      "reference_answer": "The California housing dataset is based on 1990 California census data. It contains 20,640 instances with 10 attributes: longitude, latitude, housing_median_age, total_rooms, total_bedrooms, population, households, median_income, median_house_value, and ocean_proximity. Block groups have populations of 600 to 3,000 people. The median house value is capped at $500,000.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_010",
+      "question": "What was the strongest predictor of median house value in the California housing dataset?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        95,
+        91,
+        93
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "median_income",
+        "0.687",
+        "correlation"
+      ],
+      "reference_answer": "The strongest predictor of median house value was median_income with a correlation coefficient of 0.687170. The next most important features were rooms_per_household (0.199343) and bedrooms_per_room (-0.260070, negative correlation meaning lower ratio = more expensive homes).",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_011",
+      "question": "What is the difference between hard margin and soft margin classification in SVMs?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        219,
+        234,
+        232
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "hard",
+        "linearly separable",
+        "soft",
+        "margin violations",
+        "C"
+      ],
+      "reference_answer": "Hard margin classification strictly requires all instances to be off the street and on the correct side, but only works if data is linearly separable and is sensitive to outliers. Soft margin classification balances between a wide street and limiting margin violations. The C hyperparameter controls this balance: smaller C gives a wider street with more violations, while larger C gives a narrower margin with fewer violations.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_012",
+      "question": "What is the Gaussian RBF kernel formula and what does the gamma parameter control?",
+      "category": "factual",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        226,
+        225,
+        705
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "rbf",
+        "radial",
+        "exp",
+        "gamma",
+        "regularization",
+        "overfitting"
+      ],
+      "reference_answer": "The Gaussian RBF (Radial Basis Function) kernel formula is: phi(x, l) = exp(-gamma * ||x - l||^2). The gamma parameter acts as a regularization hyperparameter: if gamma is too large, the bell-shaped curve narrows, leading to overfitting (each instance's range of influence is too small). If gamma is too small, the curve is too wide, leading to underfitting.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_multi_001",
+      "question": "Compare the performance of different models on the California housing dataset including their RMSE scores.",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        9,
+        116,
+        260
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "linear",
+        "68628",
+        "decision tree",
+        "random forest",
+        "52634",
+        "49959"
+      ],
+      "reference_answer": "On the California housing dataset: Linear Regression had an RMSE of $68,628. Decision Tree had 0.0 RMSE on training (overfitting) but 71,199 on cross-validation. Random Forest had 22,542 on training and 52,634 on cross-validation. The best GridSearchCV result was Random Forest with max_features=6 and n_estimators=30 achieving RMSE of 49,959. The final test set RMSE was 48,209.6.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_multi_002",
+      "question": "Explain the concept of overfitting and underfitting in terms of bias and variance tradeoff.",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        193,
+        192,
+        196
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "bias",
+        "variance",
+        "irreducible",
+        "generalization"
+      ],
+      "reference_answer": "The generalization error can be expressed as the sum of three types of error: Bias (from wrong assumptions, e.g., assuming data is linear when it's quadratic — leads to underfitting), Variance (from excessive sensitivity to small variations in training data — leads to overfitting), and Irreducible error (due to noise in the data itself). Increasing model complexity reduces bias but increases variance, and vice versa. This is the bias/variance tradeoff.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_multi_003",
+      "question": "Explain the precision-recall tradeoff using the MNIST digit 5 classifier as an example.",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        149,
+        144,
+        145
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "precision",
+        "recall",
+        "threshold",
+        "sgd",
+        "f1"
+      ],
+      "reference_answer": "For the MNIST 5-detector, the SGDClassifier achieved precision of 76.87% (4344/5651) and recall of 79.14% (4344/5421), giving an F1 score of 0.7847. The classifier uses a threshold of 0 by default for its decision function. By raising the threshold to 70,000, precision increases to 90% but recall drops to 64%. The ROC AUC was 0.9706. A Random Forest classifier achieved much better results: 98.5% precision and 82.8% recall with ROC AUC of 0.9931.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_multi_004",
+      "question": "What are the key differences between Bagging and Boosting ensemble methods?",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        710,
+        268,
+        282
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "bagging",
+        "bootstrap",
+        "parallel",
+        "boosting",
+        "sequential",
+        "weak"
+      ],
+      "reference_answer": "Bagging (Bootstrap Aggregating, coined by Breiman in 1996) trains predictors independently, each on a random subset of training data sampled with replacement. Predictions are aggregated by voting or averaging. Boosting trains predictors sequentially, where each new predictor corrects its predecessor by focusing on misclassified instances. AdaBoost adjusts instance weights, while Gradient Boosting fits new predictors to residual errors. Bagging reduces variance; boosting reduces bias.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_multi_005",
+      "question": "Describe the different faster optimizers for training deep neural networks and when to use each one.",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        423,
+        429,
+        431
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "momentum",
+        "nesterov",
+        "adagrad",
+        "rmsprop",
+        "adam"
+      ],
+      "reference_answer": "Momentum optimization (Polyak, 1964) uses beta=0.9 typically, achieving 10x faster convergence than plain GD. Nesterov Accelerated Gradient (1983) measures gradient at a lookahead position. AdaGrad adapts learning rates per dimension but decays too fast — should NOT be used for deep networks. RMSProp fixes AdaGrad with exponential decay (beta=0.9). Adam (Adaptive moment estimation) combines Momentum and RMSProp with beta_1=0.9, beta_2=0.999, epsilon=10^-8. The book states: 'You should almost always use Adam optimization.'",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_013",
+      "question": "What is dropout regularization and who proposed it?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        442,
+        540,
+        445
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "hinton",
+        "2012",
+        "50",
+        "percent",
+        "neurons",
+        "randomly",
+        "dropped"
+      ],
+      "reference_answer": "Dropout was proposed by G. E. Hinton in 2012. During training, every neuron (including input but excluding output) has a probability p (typically 50%) of being temporarily dropped out — meaning it is entirely ignored during that training step. At test time, input weights are multiplied by the keep probability (1-p). State-of-the-art networks got 1-2% accuracy boost from dropout. With 95% baseline accuracy, a 2% boost means roughly 40% error reduction.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_014",
+      "question": "What is Batch Normalization and what improvements did it achieve?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        542,
+        404,
+        403
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "ioffe",
+        "szegedy",
+        "2015",
+        "zero-centers",
+        "normalizes",
+        "14",
+        "fewer"
+      ],
+      "reference_answer": "Batch Normalization was proposed by Sergey Ioffe and Christian Szegedy in 2015. It zero-centers and normalizes inputs, then scales and shifts them using four learned parameters per layer: gamma (scale), beta (offset), mu (mean), and sigma (standard deviation). BN achieved the same accuracy with 14 times fewer training steps and reached 4.9% top-5 validation error on ImageNet, exceeding human raters.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_015",
+      "question": "What is the recommended default configuration for a deep neural network according to the book?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        450,
+        451,
+        404
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "he",
+        "initialization",
+        "elu",
+        "batch normalization",
+        "dropout",
+        "adam"
+      ],
+      "reference_answer": "The book's recommended default DNN configuration is: He initialization for weights, ELU activation function, Batch Normalization for normalization, Dropout for regularization, Adam optimizer, and no learning rate schedule. The activation function ranking is: ELU > leaky ReLU > ReLU > tanh > logistic.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_016",
+      "question": "What is the LSTM cell and who proposed it?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        589,
+        592,
+        591
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "hochreiter",
+        "schmidhuber",
+        "1997",
+        "long",
+        "short",
+        "term",
+        "memory",
+        "forget",
+        "gate"
+      ],
+      "reference_answer": "The LSTM (Long Short-Term Memory) cell was proposed in 1997 by Sepp Hochreiter and Jurgen Schmidhuber. It manages two state vectors: h(t) for short-term state and c(t) for long-term state. It has four fully connected layers: a main layer g(t), a forget gate f(t), an input gate i(t), and an output gate o(t). Gate controllers use the logistic activation function (outputs 0 to 1). TensorFlow initializes the forget bias to a vector of 1s to prevent forgetting everything at the start.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_017",
+      "question": "What is the GRU cell and how does it differ from LSTM?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        593,
+        591
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "cho",
+        "2014",
+        "simplified",
+        "single",
+        "gate",
+        "merged"
+      ],
+      "reference_answer": "The GRU (Gated Recurrent Unit) was proposed by Kyunghyun Cho et al. in 2014. It is a simplified version of LSTM that merges both state vectors into a single h(t). It uses a single gate controller that controls both the forget and input gates simultaneously. There is no output gate; the full state vector is output at every time step. Despite being simpler, GRUs perform comparably to LSTMs on many tasks.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_table_001",
+      "question": "What were the feature importances for the California housing random forest model?",
+      "category": "table",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        126,
+        76
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "median_income",
+        "0.3265",
+        "inland",
+        "0.1533"
+      ],
+      "reference_answer": "The top 5 feature importances from the Random Forest model were: median_income (0.3265), INLAND (0.1533), pop_per_hhold (0.1131), bedrooms_per_room (0.0779), and longitude (0.0714). Median income was by far the most important predictor of house value.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_table_002",
+      "question": "What is the comparison table for different gradient descent algorithms in terms of speed and hyperparameters?",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        185,
+        701,
+        166
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "normal equation",
+        "batch",
+        "stochastic",
+        "mini-batch",
+        "out-of-core",
+        "hyperparameters"
+      ],
+      "reference_answer": "The comparison from Table 4-1: Normal Equation is fast for large m, has no out-of-core support, is slow for large n, and has 0 hyperparameters. Batch GD is slow for large m, no out-of-core, fast for large n, 2 hyperparameters. Stochastic GD is fast for large m, supports out-of-core, fast for large n, 2+ hyperparameters. Mini-batch GD is fast for large m, supports out-of-core, fast for large n, 2+ hyperparameters.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_table_003",
+      "question": "Compare the computational complexity of LinearSVC versus SVC in Scikit-Learn.",
+      "category": "table",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        228,
+        220,
+        230
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "linearsvc",
+        "liblinear",
+        "svc",
+        "libsvm",
+        "kernel"
+      ],
+      "reference_answer": "LinearSVC is based on the liblinear library with complexity O(m x n), does not support the kernel trick, and is efficient for large datasets. SVC is based on the libsvm library with complexity O(m^2 x n) to O(m^3 x n), supports the kernel trick, and is much slower for large datasets but can learn nonlinear boundaries. SGDClassifier offers O(m x n) with out-of-core support but no kernel trick.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_table_004",
+      "question": "What were the open source deep learning libraries listed in the book and their release years?",
+      "category": "table",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        325
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "tensorflow",
+        "2015",
+        "theano",
+        "2010",
+        "caffe",
+        "2013",
+        "torch",
+        "2002"
+      ],
+      "reference_answer": "Table 9-1 listed: Torch (2002), Theano (2010), Caffe (2013), Deeplearning4j (2014), H2O (2014), MXNet (2015), and TensorFlow (2015). TensorFlow was open-sourced in November 2015.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_table_005",
+      "question": "What architecture did DeepMind use for its DQN to play Atari games?",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        684,
+        546,
+        547
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "conv",
+        "layers",
+        "32",
+        "64",
+        "512",
+        "relu"
+      ],
+      "reference_answer": "The DQN architecture for Ms. Pac-Man used: Input preprocessed to 88x80 grayscale pixels, 3 convolutional layers (32 maps 8x8 stride 4, 64 maps 4x4 stride 2, 64 maps 3x3 stride 1), then 2 fully connected layers (512 hidden neurons and 9 output neurons for the 9 discrete actions). It used SAME padding, ReLU activation, and He initialization (variance_scaling_initializer).",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_comparison_001",
+      "question": "Compare Decision Trees and Random Forests in terms of interpretability and performance.",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        116,
+        117,
+        753
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "white box",
+        "black box",
+        "interpretable",
+        "ensemble",
+        "overfitting"
+      ],
+      "reference_answer": "Decision Trees are white box models (interpretable — you can understand exactly why a prediction was made) while Random Forests are black box models. Decision Trees are prone to overfitting (the training RMSE of 0.0 on California housing demonstrates this) and are sensitive to training set rotation. Random Forests aggregate many Decision Trees trained on random subsets with random feature selection, significantly reducing overfitting. On the housing dataset, Random Forest cross-validation RMSE was 52,634 vs Decision Tree's 71,199.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_comparison_002",
+      "question": "What is the difference between Gini impurity and entropy for Decision Trees, and when should each be used?",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        255,
+        537,
+        212
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "gini",
+        "faster",
+        "default",
+        "entropy",
+        "balanced"
+      ],
+      "reference_answer": "Gini impurity and entropy produce mostly similar trees. Gini is slightly faster to compute and is the default in Scikit-Learn. Gini tends to isolate the most frequent class in its own branch, while entropy produces slightly more balanced trees. Gini is calculated as G_i = 1 - sum(p_{i,k}^2), while entropy is H_i = -sum(p_{i,k} * log(p_{i,k})).",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_comparison_003",
+      "question": "Compare autoencoders and variational autoencoders.",
+      "category": "comparison",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        632,
+        634,
+        633
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "autoencoder",
+        "reconstruction",
+        "variational",
+        "generative",
+        "probabilistic",
+        "gaussian"
+      ],
+      "reference_answer": "Standard autoencoders learn to copy inputs to outputs under constraints (e.g., undercomplete representation), minimizing reconstruction loss. Variational autoencoders (VAEs), introduced in 2014 by Kingma and Welling, are probabilistic and generative. The encoder produces a mean (mu) and standard deviation (sigma), and codings are sampled from a Gaussian distribution. A latent loss (KL divergence) pushes codings toward a standard Gaussian, enabling generation of new instances by sampling from the latent space.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_negation_001",
+      "question": "Should AdaGrad be used for training deep neural networks?",
+      "category": "negation",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        428,
+        702,
+        427
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "not",
+        "should not",
+        "stops",
+        "too early",
+        "decays",
+        "learning rate"
+      ],
+      "reference_answer": "No, AdaGrad should NOT be used for training deep neural networks. While it adapts the learning rate for each dimension (decaying faster for steep dimensions), its learning rate decays too aggressively, often stopping training too early before reaching the global optimum. RMSProp fixes this problem by using exponential decay instead of accumulating all past squared gradients.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_negation_002",
+      "question": "Can the CART algorithm produce trees with more than two children per node?",
+      "category": "negation",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        248,
+        101,
+        151
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "no",
+        "binary",
+        "only",
+        "two",
+        "id3"
+      ],
+      "reference_answer": "No, the CART algorithm produces only binary trees — nodes always have exactly two children. Other algorithms like ID3 can produce nodes with more than two children, but Scikit-Learn uses CART exclusively.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_negation_003",
+      "question": "Is finding the optimal Decision Tree computationally feasible?",
+      "category": "negation",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        252,
+        281
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "np-complete",
+        "exponential",
+        "greedy"
+      ],
+      "reference_answer": "No, finding the optimal Decision Tree is an NP-Complete problem requiring O(exp(m)) time. This is why Scikit-Learn uses the CART algorithm, which is a greedy algorithm that searches for the optimal split at each level without guaranteeing the globally optimal tree. The prediction complexity is O(log_2(m)) but training complexity is O(n x m log(m)).",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_paraphrase_001",
+      "question": "How does regularization help prevent overfitting in machine learning models?",
+      "category": "paraphrased",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        49,
+        194,
+        702
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "constraining",
+        "simpler",
+        "reduce",
+        "overfitting"
+      ],
+      "reference_answer": "Regularization is the process of constraining a model to make it simpler and reduce the risk of overfitting. It limits the degrees of freedom the model has to fit the training data, which improves generalization to new data. Examples include adding l1 or l2 penalty terms to the cost function (Lasso, Ridge), early stopping, and dropout in neural networks. A hyperparameter controls the amount of regularization.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_paraphrase_002",
+      "question": "Explain what the kernel trick does in Support Vector Machines.",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        240,
+        238,
+        712
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "kernel",
+        "dot product",
+        "transformed",
+        "space",
+        "without",
+        "actually",
+        "transforming"
+      ],
+      "reference_answer": "The kernel trick allows SVMs to compute the dot product of two vectors in a high-dimensional transformed feature space without actually transforming the vectors into that space. The formula is K(a,b) = phi(a)^T . phi(b). This makes it possible to get the same result as if you had transformed the data to a higher dimension, but at much lower computational cost. Common kernels include Linear, Polynomial, Gaussian RBF, and Sigmoid. Mercer's theorem guarantees that if K satisfies certain conditions, a valid mapping phi exists.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_paraphrase_003",
+      "question": "What is transfer learning and why is it useful for deep learning?",
+      "category": "paraphrased",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        388,
+        411,
+        421
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "reuse",
+        "lower",
+        "layers",
+        "pretrained",
+        "network"
+      ],
+      "reference_answer": "Transfer learning involves reusing the lower layers of a pretrained neural network for a new task. The lower layers tend to learn general features (edges, textures) that are useful across many tasks, while upper layers learn task-specific features. This allows training on smaller datasets and speeds up convergence. It is one of the most important techniques in deep learning practice.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_paraphrase_004",
+      "question": "What was Geoffrey Hinton's contribution to early stopping as a regularization technique?",
+      "category": "paraphrased",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        201,
+        702,
+        215
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "hinton",
+        "beautiful",
+        "free",
+        "lunch",
+        "validation",
+        "minimum"
+      ],
+      "reference_answer": "Geoffrey Hinton called early stopping a 'beautiful free lunch' as a regularization technique. Early stopping works by monitoring the validation error during training and stopping when it reaches a minimum. This prevents overfitting without requiring additional computational cost or complex hyperparameter tuning — hence 'free lunch.'",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_paraphrase_005",
+      "question": "What is the curse of dimensionality and how does it affect machine learning?",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        294,
+        779,
+        291
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "high",
+        "dimensions",
+        "sparse",
+        "far",
+        "apart"
+      ],
+      "reference_answer": "The curse of dimensionality describes how in high-dimensional spaces, training instances become very sparse and far from each other. A random point in a unit square has a 0.4% chance of being within 0.001 of a border, but in a 10,000-dimensional hypercube it's over 99.999999%. The average distance between two random points is ~0.52 in a unit square but ~408.25 in a 1,000,000-dimensional hypercube. This means more dimensions require exponentially more training data to maintain the same density.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_adversarial_001",
+      "question": "What hyperparameters does the Normal Equation require for training?",
+      "category": "adversarial",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        170
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "The Normal Equation requires zero hyperparameters. It is a direct closed-form solution that computes the optimal parameters in one step without iterative optimization.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_adversarial_002",
+      "question": "What deep learning framework did the book recommend for building convolutional neural networks on iOS devices?",
+      "category": "adversarial",
+      "difficulty": "hard",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "ml_adversarial_003",
+      "question": "What was the accuracy of BERT fine-tuned on MNIST according to the book?",
+      "category": "adversarial",
+      "difficulty": "hard",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "ml_unanswerable_001",
+      "question": "What is the recommended batch size for training GPT models according to the book?",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "ml_unanswerable_002",
+      "question": "What transformer architecture does the book describe for natural language processing?",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "ml_unanswerable_003",
+      "question": "What cloud GPU pricing does the book compare for training neural networks?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "ml_unanswerable_004",
+      "question": "What specific version of Python does the book require for all code examples?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "ml_unanswerable_005",
+      "question": "What is the book's recommendation for handling class imbalance in multi-label classification?",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    }
+  ]
+}

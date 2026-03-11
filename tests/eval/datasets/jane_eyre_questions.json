@@ -1,0 +1,970 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "created": "2026-03-11",
+    "source_documents": [
+      "jane-eyre-charlotte-bronte.pdf"
+    ],
+    "notes": "Questions sourced from original PDF, NOT from chunks. Ground truth chunk IDs to be populated after index verification."
+  },
+  "questions": [
+    {
+      "id": "je_factual_001",
+      "question": "What book was Jane reading when she was sitting in the window-seat at the beginning of the novel?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        800,
+        1144
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "bewick",
+        "history",
+        "british birds"
+      ],
+      "reference_answer": "Jane was reading Bewick's History of British Birds while hidden behind red moreen curtains in the window-seat at Gateshead Hall.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_002",
+      "question": "How did Jane's parents die and when?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        829,
+        1162,
+        914
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "typhus",
+        "fever",
+        "month"
+      ],
+      "reference_answer": "Both of Jane's parents died of typhus fever within a month of each other when Jane was an infant. Her father was a poor clergyman and her mother had married him against her family's wishes.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_003",
+      "question": "What is inscribed on Helen Burns' grave?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        921
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "resurgam"
+      ],
+      "reference_answer": "Helen Burns' grave at Brocklebridge churchyard has a grey marble tablet inscribed with her name and the word 'Resurgam', meaning 'I shall rise again'. The tablet was placed fifteen years after her death.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_004",
+      "question": "What was Jane's salary as a governess at Thornfield Hall?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        930,
+        1005,
+        932
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "thirty",
+        "30",
+        "pounds",
+        "per annum"
+      ],
+      "reference_answer": "Jane's salary as governess at Thornfield Hall was 30 pounds per annum, which was double her previous salary of 15 pounds at Lowood Institution.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_005",
+      "question": "What is the name of Mr. Rochester's horse and his dog?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1089,
+        1055,
+        1218
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "mesrour",
+        "pilot"
+      ],
+      "reference_answer": "Mr. Rochester's horse is named Mesrour (a black horse) and his dog is named Pilot, a large black and white Newfoundland.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_006",
+      "question": "How much money did Jane inherit from her uncle John Eyre?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1341,
+        1386,
+        1385
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "twenty",
+        "20000",
+        "thousand",
+        "pounds"
+      ],
+      "reference_answer": "Jane inherited 20,000 pounds from her uncle John Eyre of Funchal, Madeira. She divided it into four equal shares of 5,000 pounds each, sharing with her cousins St. John, Diana, and Mary Rivers.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_007",
+      "question": "What alias did Jane use when she arrived at Moor House?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1326,
+        1377,
+        1311
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "jane",
+        "elliott"
+      ],
+      "reference_answer": "When Jane arrived at Moor House (also called Marsh End), she gave her name as 'Jane Elliott' to conceal her true identity.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_008",
+      "question": "How long did Jane spend at Lowood Institution in total?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        923,
+        1325,
+        932
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "eight",
+        "8",
+        "years",
+        "six",
+        "pupil",
+        "two",
+        "teacher"
+      ],
+      "reference_answer": "Jane spent eight years at Lowood Institution in total: six years as a pupil and two years as a teacher.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_009",
+      "question": "What happened to Thornfield Hall and how was Rochester injured?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1452,
+        1169,
+        1372
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "fire",
+        "bertha",
+        "blind",
+        "hand",
+        "amputated"
+      ],
+      "reference_answer": "Thornfield Hall was destroyed by a fire set by Bertha Mason at dead of night during harvest-time. Rochester tried to rescue the servants and Bertha, but she jumped from the battlements to her death. Rochester was buried under falling debris, losing one eye completely and having one hand amputated by surgeon Mr. Carter. The other eye later inflamed, leaving him completely blind.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_010",
+      "question": "What was the name of the room where Jane was locked as punishment at Gateshead and why was it significant?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        825,
+        1159,
+        810
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "red",
+        "room",
+        "reed",
+        "died"
+      ],
+      "reference_answer": "Jane was locked in the red-room as punishment. It was a square chamber with a massive mahogany bed, deep red damask curtains, red carpet, and fawn-coloured walls with a pink blush. The room was significant because Mr. Reed had died there nine years earlier, making it a fearsome place for the young Jane.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_011",
+      "question": "Who is Adele Varens and what is her connection to Rochester?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1015,
+        1022,
+        1013
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "ward",
+        "celine",
+        "varens",
+        "french",
+        "opera",
+        "dancer"
+      ],
+      "reference_answer": "Adele Varens is Rochester's ward, a young French girl of about seven or eight years old. She is the daughter of Celine Varens, a French opera-dancer whom Rochester once loved. Celine claimed Adele was Rochester's daughter, but he doubts it. Celine abandoned Adele and ran away to Italy with a musician, and Rochester took in the destitute child.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_012",
+      "question": "What were Mrs. Reed's two deathbed confessions to Jane?",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1161,
+        1162,
+        815
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "promise",
+        "husband",
+        "john eyre",
+        "madeira",
+        "dead",
+        "typhus"
+      ],
+      "reference_answer": "Mrs. Reed made two deathbed confessions: First, she broke her promise to her dying husband to raise Jane as her own child. Second, when Jane's uncle John Eyre wrote from Madeira three years earlier expressing his wish to adopt Jane and bequeath her his fortune, Mrs. Reed wrote back saying Jane had died of typhus fever at Lowood.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_013",
+      "question": "What is Bertha Mason's full name and where was she married to Rochester?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1238,
+        1109,
+        1241
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "bertha",
+        "antoinetta",
+        "mason",
+        "spanish town",
+        "jamaica"
+      ],
+      "reference_answer": "Bertha's full name was Bertha Antoinetta Mason. She was married to Rochester on October 20th at a church in Spanish Town, Jamaica, approximately fifteen years before the interrupted wedding. Her father was Jonas Mason, a merchant, and her mother Antoinetta was a Creole.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_multi_001",
+      "question": "Trace Jane's journey from when she fled Thornfield to when she was taken in by the Rivers family.",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1290,
+        1325,
+        1443
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "twenty",
+        "shillings",
+        "whitcross",
+        "coach",
+        "moor house",
+        "rivers",
+        "starving"
+      ],
+      "reference_answer": "Jane left Thornfield at dawn with only 20 shillings. She boarded a coach, paying 20 of the 30 shillings fare, and was set down at Whitcross, a stone pillar at a crossroads rather than a town. She forgot her parcel in the coach pocket. She wandered the moors near death from starvation until she was taken in by St. John, Diana, and Mary Rivers at Moor House (also called Marsh End).",
+      "is_answerable": true
+    },
+    {
+      "id": "je_multi_002",
+      "question": "How are Jane Eyre and the Rivers siblings related, and how was this connection discovered?",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1383,
+        835,
+        1377
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "cousins",
+        "eyre",
+        "mother",
+        "uncle",
+        "john eyre",
+        "paper",
+        "slip"
+      ],
+      "reference_answer": "Jane and the Rivers siblings (St. John, Diana, Mary) are cousins. St. John's full name is St. John Eyre Rivers — his mother was an Eyre, sister to both Jane's father and their uncle John Eyre of Madeira. St. John discovered Jane's identity when he saw 'Jane Eyre' written on a slip of paper (the margin of a portrait cover). Uncle John Eyre left his fortune of 20,000 pounds entirely to Jane.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_multi_003",
+      "question": "Describe the sequence of events that led to the interruption of Jane and Rochester's wedding.",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1237,
+        1239,
+        1376
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "briggs",
+        "solicitor",
+        "mason",
+        "impediment",
+        "wife",
+        "living"
+      ],
+      "reference_answer": "During the wedding ceremony, Mr. Briggs, a solicitor from London, declared an impediment — that Rochester had a living wife. Richard Mason confirmed: 'She is now living at Thornfield Hall... I am her brother.' Mr. Briggs had been contacted by Jane's uncle John Eyre in Madeira, who learned of the marriage through Mason. Rochester then took everyone to the third storey to show them Bertha, his mad wife.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_multi_004",
+      "question": "Describe the typhus epidemic at Lowood and its consequences for the institution.",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        922
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "45",
+        "80",
+        "typhus",
+        "inquiry",
+        "brocklehurst",
+        "conditions"
+      ],
+      "reference_answer": "In spring, typhus fever broke out at Lowood, with 45 out of 80 girls falling ill at once. The epidemic revealed the school's terrible conditions — unhealthy site, bad food, brackish water, and wretched clothing. Mr. Brocklehurst and his family never came near the school during this time. A public inquiry followed, leading to a new building in a better location, improved diet and clothing, and new regulations. Brocklehurst remained as treasurer but was aided by a committee.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_table_001",
+      "question": "What were the specific physical descriptions of the Reed children — John, Eliza, and Georgiana?",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        812,
+        803
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "john",
+        "stout",
+        "dingy",
+        "eliza",
+        "headstrong",
+        "georgiana",
+        "golden",
+        "curls"
+      ],
+      "reference_answer": "John Reed was a schoolboy of 14, large and stout for his age, with a dingy unwholesome skin, thick lineaments, heavy limbs, and large extremities — a bully who gorged at table. Eliza was headstrong and selfish with a turn for commerce, selling eggs and lending money at 50-60% interest. Georgiana was beautiful with pink cheeks, golden curls, and blue eyes but had a spoiled temper.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_comparison_001",
+      "question": "Compare how Rochester and St. John Rivers each proposed to Jane and her responses.",
+      "category": "comparison",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1412,
+        1432,
+        1474
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "rochester",
+        "equal",
+        "love",
+        "st. john",
+        "missionary",
+        "duty",
+        "refused"
+      ],
+      "reference_answer": "Rochester proposed out of genuine love on Midsummer-eve under the chestnut tree, declaring Jane his equal: 'My bride is here... because my equal is here, and my likeness.' Jane accepted joyfully. St. John proposed repeatedly as a matter of duty, wanting Jane as a missionary's wife in India — 'God and nature intended you for a missionary's wife.' Jane refused the marriage, saying 'I scorn your idea of love,' though she offered to go as his sister/assistant. She recognized St. John's proposal lacked love.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_comparison_002",
+      "question": "Compare the fates of Eliza and Georgiana Reed after their mother's death.",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1166,
+        1167
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "eliza",
+        "nunnery",
+        "lisle",
+        "convent",
+        "georgiana",
+        "wealthy",
+        "marriage"
+      ],
+      "reference_answer": "After Mrs. Reed's death, Eliza departed for a religious house near Lisle on the Continent to examine Roman Catholic dogmas. She eventually took the veil, became superior of the convent, and endowed it with her fortune. Georgiana, by contrast, made an advantageous match with a wealthy worn-out man of fashion. Their paths diverged completely — one to religious austerity, the other to social advancement.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_comparison_003",
+      "question": "How do Miss Temple and Mr. Brocklehurst differ in their treatment of the students at Lowood?",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        894,
+        871,
+        867
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "temple",
+        "kind",
+        "bread",
+        "cheese",
+        "brocklehurst",
+        "hypocrite",
+        "austerity"
+      ],
+      "reference_answer": "Miss Temple was kind, just, and intelligent — when breakfast porridge was burnt and inedible, she ordered bread and cheese for all the girls on her own responsibility. Mr. Brocklehurst was a hypocrite who preached austerity for the schoolgirls while his own wife and daughters wore velvet, silk, furs, ostrich plumes, and elaborate curls. He publicly humiliated Jane by calling her a liar before the whole school and placed her on a high stool as punishment.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_negation_001",
+      "question": "Did Helen Burns die of typhus fever during the epidemic at Lowood?",
+      "category": "negation",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        914,
+        829,
+        1162
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "consumption",
+        "not",
+        "typhus",
+        "tuberculosis"
+      ],
+      "reference_answer": "No, Helen Burns did not die of typhus. While 45 out of 80 girls were struck with typhus during the epidemic, Helen died of consumption (tuberculosis), a separate illness. She died in Miss Temple's room with Jane beside her, saying 'I am very happy, Jane' and 'I believe; I have faith: I am going to God.'",
+      "is_answerable": true
+    },
+    {
+      "id": "je_negation_002",
+      "question": "Was Blanche Ingram genuinely in love with Rochester?",
+      "category": "negation",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1185,
+        1084,
+        1200
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "mercenary",
+        "fortune",
+        "not",
+        "genuine",
+        "coldness"
+      ],
+      "reference_answer": "No, Blanche Ingram was not genuinely in love with Rochester. Her mind was poor and her heart barren. Rochester himself confirmed this — he deliberately caused a rumour that his fortune was not a third of what was supposed, and Blanche's coldness in response confirmed her mercenary nature. He had courted her specifically to make Jane jealous, never intending to marry her.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_negation_003",
+      "question": "Did Rochester acknowledge Adele as his biological daughter?",
+      "category": "negation",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1022,
+        1015,
+        994
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "doubts",
+        "no",
+        "proof",
+        "pilot",
+        "paternity",
+        "celine"
+      ],
+      "reference_answer": "No, Rochester did not acknowledge Adele as his biological daughter. While her mother Celine Varens 'affirmed she was my daughter,' Rochester doubted it, saying 'I see no proofs of such grim paternity written in her countenance: Pilot is more like me than she.' He took her in as his ward out of compassion when Celine abandoned her, not out of parental recognition.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_paraphrase_001",
+      "question": "What was the famous speech Jane gave to Rochester about being his equal despite her social standing?",
+      "category": "paraphrased",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1183,
+        1314,
+        1185
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "poor",
+        "obscure",
+        "plain",
+        "little",
+        "soulless",
+        "heartless",
+        "soul",
+        "heart"
+      ],
+      "reference_answer": "During Rochester's proposal scene, Jane declared: 'Do you think, because I am poor, obscure, plain, and little, I am soulless and heartless? You think wrong! — I have as much soul as you, — and full as much heart!' She also said 'I am no bird; and no net ensnares me; I am a free human being with an independent will.'",
+      "is_answerable": true
+    },
+    {
+      "id": "je_paraphrase_002",
+      "question": "What did the novel say about how women feel compared to men regarding their need for action and purpose?",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        966,
+        851,
+        1356
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "women",
+        "feel",
+        "men",
+        "exercise",
+        "faculties",
+        "field",
+        "efforts"
+      ],
+      "reference_answer": "Jane reflects: 'Women are supposed to be very calm generally: but women feel just as men feel; they need exercise for their faculties, and a field for their efforts, as much as their brothers do.' This passage is one of the novel's most famous feminist statements, appearing as Jane contemplates the limitations placed on women.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_paraphrase_003",
+      "question": "What did Helen Burns say about the relationship between being hated by the world and having a clear conscience?",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        900,
+        1387,
+        1426
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "world",
+        "hated",
+        "wicked",
+        "conscience",
+        "approved",
+        "friends"
+      ],
+      "reference_answer": "Helen Burns told Jane: 'If all the world hated you, and believed you wicked, while your own conscience approved you, and absolved you from guilt, you would not be without friends.' This reflects Helen's philosophy of inner moral strength and Christian forbearance.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_paraphrase_004",
+      "question": "How did Rochester describe his connection to Jane using the metaphor of a string?",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1181
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "string",
+        "ribs",
+        "knotted",
+        "corresponding"
+      ],
+      "reference_answer": "Rochester said: 'I sometimes have a queer feeling with regard to you — especially when you are near me, as now: it is as if I had a string somewhere under my left ribs, tightly and inextricably knotted to a similar string situated in the corresponding quarter of your little frame.'",
+      "is_answerable": true
+    },
+    {
+      "id": "je_paraphrase_005",
+      "question": "What was Rochester's story about the French opera dancer he was involved with before Jane?",
+      "category": "paraphrased",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1022,
+        1021,
+        1015
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "celine",
+        "varens",
+        "paris",
+        "vicomte",
+        "balcony",
+        "betrayed"
+      ],
+      "reference_answer": "Rochester had a 'grande passion' for Celine Varens, a French opera-dancer, whom he installed in a Paris hotel with servants, carriage, diamonds, and cashmeres. One evening, watching from a balcony, he saw Celine arrive with another man — a young vicomte. He overheard them mocking him. He confronted them, ended the relationship, gave Celine a purse, and fought the vicomte at the Bois de Boulogne, leaving 'a bullet in one of his poor etiolated arms.' Celine later abandoned her daughter Adele and ran away to Italy with a musician.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_adversarial_001",
+      "question": "What role did Mr. Brocklehurst play in the fire at Thornfield Hall?",
+      "category": "adversarial",
+      "difficulty": "hard",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_adversarial_002",
+      "question": "How did Jane use her inheritance money to rebuild Lowood Institution?",
+      "category": "adversarial",
+      "difficulty": "hard",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_adversarial_003",
+      "question": "What happened when St. John Rivers married Rosamond Oliver?",
+      "category": "adversarial",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_unanswerable_001",
+      "question": "What was the exact date when Jane Eyre was born?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_unanswerable_002",
+      "question": "What was the name of Mr. Rochester's mother?",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_unanswerable_003",
+      "question": "How many rooms does Thornfield Hall have in total?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_unanswerable_004",
+      "question": "What was the name of Jane and Rochester's firstborn son?",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_unanswerable_005",
+      "question": "What year is Jane Eyre set in?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_multi_005",
+      "question": "What was the supernatural event that brought Jane back to Rochester, and how was it later confirmed?",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1439,
+        1479,
+        1117
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "jane",
+        "voice",
+        "rochester",
+        "crying",
+        "coming",
+        "wait"
+      ],
+      "reference_answer": "While Jane was nearly yielding to St. John's pressure to marry him, she heard Rochester's voice cry 'Jane! Jane! Jane!' She responded 'I am coming! Wait for me!' and 'Where are you?' When Jane later found Rochester at Ferndean, he revealed that on that same Monday night, he had indeed cried out 'Jane! Jane! Jane!' and heard her reply — confirming the supernatural connection between them.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_table_002",
+      "question": "Describe the charades scene at the house party and what word was being acted out.",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1081,
+        1082,
+        1223
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "bridewell",
+        "bride",
+        "wedding",
+        "well",
+        "eliezer",
+        "rebecca",
+        "prisoner"
+      ],
+      "reference_answer": "The word being acted out was 'Bridewell.' It was performed in three scenes: 'Bride' showed a mock wedding between Rochester and Miss Ingram; a scene at a 'well' depicted the biblical story of Eliezer and Rebecca; and 'Bridewell' showed Rochester as a chained prisoner. Colonel Dent solved the word.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_table_003",
+      "question": "Describe the guests at the Thornfield house party — who were the main families and individuals present?",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1080,
+        1070,
+        1088
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "ingram",
+        "eshton",
+        "lynn",
+        "dent"
+      ],
+      "reference_answer": "The house party included: The Ingram family (Dowager Lady Ingram, her daughters Blanche and Mary, and son Lord Ingram/Theodore); the Eshton family (Mr. Eshton the magistrate, Mrs. Eshton, and daughters Amy and Louisa); the Lynns (Sir George Lynn, recently elected member for Millcote, Lady Lynn, and sons Henry and Frederick); and Colonel Dent with Mrs. Dent. Mr. Mason also arrived unexpectedly from Jamaica.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_table_004",
+      "question": "What were the key locations and their distances mentioned in the novel relative to Thornfield Hall?",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1089,
+        939,
+        931
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "hay",
+        "millcote",
+        "gateshead"
+      ],
+      "reference_answer": "Hay village was 2 miles from Thornfield. Millcote, a large manufacturing town, was 6 miles away. The Leas (Mr. Eshton's place) was 10 miles on the other side of Millcote. Ingram Park was 20 miles off. Gateshead was 100 miles from Thornfield. Ferndean was 30 miles from the Rochester Arms inn near Thornfield. The original Lowood school was 50 miles from Gateshead.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_table_005",
+      "question": "What were the different monetary amounts mentioned throughout Jane's story?",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1289,
+        1341
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "fifteen",
+        "thirty",
+        "twenty",
+        "thousand",
+        "shillings",
+        "salary"
+      ],
+      "reference_answer": "Jane's salary at Lowood was 15 pounds per annum. Her governess salary at Thornfield was 30 pounds. She had only 5 shillings when leaving for Gateshead; Rochester gave her 10 pounds, keeping 40 as banker. When fleeing Thornfield she had 20 shillings, paying 20 of the 30 shillings coach fare. Her school salary at Morton was 30 pounds. She inherited 20,000 pounds, dividing it into four shares of 5,000 each. Bertha Mason's dowry was 30,000 pounds. Grace Poole earned 200 pounds a year.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_014",
+      "question": "What happened to Mr. Mason when he was attacked on the third storey of Thornfield?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1122,
+        1117,
+        1239
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "bitten",
+        "shoulder",
+        "arm",
+        "blood",
+        "sucked",
+        "tigress"
+      ],
+      "reference_answer": "Mr. Mason was attacked by Bertha on the third storey — bitten and torn on his shoulder and arm. He described the attack: 'She bit me... she worried me like a tigress' and 'She sucked the blood: she said she'd drain my heart.' Jane tended to Mason's wounds for hours while Rochester fetched Mr. Carter the surgeon, and Mason was secretly smuggled out at dawn.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_015",
+      "question": "How does the novel end for the main characters — Jane, Rochester, and St. John?",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1261,
+        1458,
+        1262
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "reader",
+        "married",
+        "blind",
+        "sight",
+        "son",
+        "india",
+        "missionary"
+      ],
+      "reference_answer": "'Reader, I married him.' Jane and Rochester married quietly at Ferndean with only the parson and clerk present. Rochester was blind for the first two years but then recovered partial sight in one eye — enough to see their firstborn son, who inherited his large, brilliant black eyes. They had been married ten years at the time of narration. St. John Rivers went to India as a missionary, never married, and was near death at the novel's close. Diana married Captain Fitzjames and Mary married Mr. Wharton.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_016",
+      "question": "What was the scene when Rochester disguised himself as a gypsy fortune-teller?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1099,
+        1107,
+        1204
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "gypsy",
+        "red cloak",
+        "bonnet",
+        "fortune",
+        "disguise",
+        "ring"
+      ],
+      "reference_answer": "Rochester disguised himself as an old gypsy woman wearing a red cloak and black bonnet to tell fortunes to the house party guests. Miss Ingram went first and returned cold and dissatisfied. Jane went last, and the gypsy spoke intimately about her feelings and hidden happiness. Jane eventually recognized Rochester by his hand with a broad ring and unmasked the disguise. He then asked about Mason's arrival and was devastated: 'Jane, I've got a blow; I've got a blow, Jane!'",
+      "is_answerable": true
+    }
+  ]
+}

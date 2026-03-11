@@ -1,0 +1,2849 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "created": "2026-03-11",
+    "source_documents": [
+      "jane-eyre-charlotte-bronte.pdf",
+      "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf",
+      "testing.pdf"
+    ],
+    "notes": "Combined eval dataset. Questions sourced from original PDFs, NOT from chunks. Testing.pdf (KORG Pa1000) questions added 2026-03-11."
+  },
+  "questions": [
+    {
+      "id": "je_factual_001",
+      "question": "What book was Jane reading when she was sitting in the window-seat at the beginning of the novel?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        800,
+        1144
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "bewick",
+        "history",
+        "british birds"
+      ],
+      "reference_answer": "Jane was reading Bewick's History of British Birds while hidden behind red moreen curtains in the window-seat at Gateshead Hall.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_002",
+      "question": "How did Jane's parents die and when?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        829,
+        1162,
+        914
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "typhus",
+        "fever",
+        "month"
+      ],
+      "reference_answer": "Both of Jane's parents died of typhus fever within a month of each other when Jane was an infant. Her father was a poor clergyman and her mother had married him against her family's wishes.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_003",
+      "question": "What is inscribed on Helen Burns' grave?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        921
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "resurgam"
+      ],
+      "reference_answer": "Helen Burns' grave at Brocklebridge churchyard has a grey marble tablet inscribed with her name and the word 'Resurgam', meaning 'I shall rise again'. The tablet was placed fifteen years after her death.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_004",
+      "question": "What was Jane's salary as a governess at Thornfield Hall?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        930,
+        1005,
+        932
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "thirty",
+        "30",
+        "pounds",
+        "per annum"
+      ],
+      "reference_answer": "Jane's salary as governess at Thornfield Hall was 30 pounds per annum, which was double her previous salary of 15 pounds at Lowood Institution.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_005",
+      "question": "What is the name of Mr. Rochester's horse and his dog?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1089,
+        1055,
+        1218
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "mesrour",
+        "pilot"
+      ],
+      "reference_answer": "Mr. Rochester's horse is named Mesrour (a black horse) and his dog is named Pilot, a large black and white Newfoundland.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_006",
+      "question": "How much money did Jane inherit from her uncle John Eyre?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1341,
+        1386,
+        1385
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "twenty",
+        "20000",
+        "thousand",
+        "pounds"
+      ],
+      "reference_answer": "Jane inherited 20,000 pounds from her uncle John Eyre of Funchal, Madeira. She divided it into four equal shares of 5,000 pounds each, sharing with her cousins St. John, Diana, and Mary Rivers.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_007",
+      "question": "What alias did Jane use when she arrived at Moor House?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1326,
+        1377,
+        1311
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "jane",
+        "elliott"
+      ],
+      "reference_answer": "When Jane arrived at Moor House (also called Marsh End), she gave her name as 'Jane Elliott' to conceal her true identity.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_008",
+      "question": "How long did Jane spend at Lowood Institution in total?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        923,
+        1325,
+        932
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "eight",
+        "8",
+        "years",
+        "six",
+        "pupil",
+        "two",
+        "teacher"
+      ],
+      "reference_answer": "Jane spent eight years at Lowood Institution in total: six years as a pupil and two years as a teacher.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_009",
+      "question": "What happened to Thornfield Hall and how was Rochester injured?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1452,
+        1169,
+        1372
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "fire",
+        "bertha",
+        "blind",
+        "hand",
+        "amputated"
+      ],
+      "reference_answer": "Thornfield Hall was destroyed by a fire set by Bertha Mason at dead of night during harvest-time. Rochester tried to rescue the servants and Bertha, but she jumped from the battlements to her death. Rochester was buried under falling debris, losing one eye completely and having one hand amputated by surgeon Mr. Carter. The other eye later inflamed, leaving him completely blind.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_010",
+      "question": "What was the name of the room where Jane was locked as punishment at Gateshead and why was it significant?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        825,
+        1159,
+        810
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "red",
+        "room",
+        "reed",
+        "died"
+      ],
+      "reference_answer": "Jane was locked in the red-room as punishment. It was a square chamber with a massive mahogany bed, deep red damask curtains, red carpet, and fawn-coloured walls with a pink blush. The room was significant because Mr. Reed had died there nine years earlier, making it a fearsome place for the young Jane.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_011",
+      "question": "Who is Adele Varens and what is her connection to Rochester?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1015,
+        1022,
+        1013
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "ward",
+        "celine",
+        "varens",
+        "french",
+        "opera",
+        "dancer"
+      ],
+      "reference_answer": "Adele Varens is Rochester's ward, a young French girl of about seven or eight years old. She is the daughter of Celine Varens, a French opera-dancer whom Rochester once loved. Celine claimed Adele was Rochester's daughter, but he doubts it. Celine abandoned Adele and ran away to Italy with a musician, and Rochester took in the destitute child.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_012",
+      "question": "What were Mrs. Reed's two deathbed confessions to Jane?",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1161,
+        1162,
+        815
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "promise",
+        "husband",
+        "john eyre",
+        "madeira",
+        "dead",
+        "typhus"
+      ],
+      "reference_answer": "Mrs. Reed made two deathbed confessions: First, she broke her promise to her dying husband to raise Jane as her own child. Second, when Jane's uncle John Eyre wrote from Madeira three years earlier expressing his wish to adopt Jane and bequeath her his fortune, Mrs. Reed wrote back saying Jane had died of typhus fever at Lowood.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_013",
+      "question": "What is Bertha Mason's full name and where was she married to Rochester?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1238,
+        1109,
+        1241
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "bertha",
+        "antoinetta",
+        "mason",
+        "spanish town",
+        "jamaica"
+      ],
+      "reference_answer": "Bertha's full name was Bertha Antoinetta Mason. She was married to Rochester on October 20th at a church in Spanish Town, Jamaica, approximately fifteen years before the interrupted wedding. Her father was Jonas Mason, a merchant, and her mother Antoinetta was a Creole.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_multi_001",
+      "question": "Trace Jane's journey from when she fled Thornfield to when she was taken in by the Rivers family.",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1290,
+        1325,
+        1443
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "twenty",
+        "shillings",
+        "whitcross",
+        "coach",
+        "moor house",
+        "rivers",
+        "starving"
+      ],
+      "reference_answer": "Jane left Thornfield at dawn with only 20 shillings. She boarded a coach, paying 20 of the 30 shillings fare, and was set down at Whitcross, a stone pillar at a crossroads rather than a town. She forgot her parcel in the coach pocket. She wandered the moors near death from starvation until she was taken in by St. John, Diana, and Mary Rivers at Moor House (also called Marsh End).",
+      "is_answerable": true
+    },
+    {
+      "id": "je_multi_002",
+      "question": "How are Jane Eyre and the Rivers siblings related, and how was this connection discovered?",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1383,
+        835,
+        1377
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "cousins",
+        "eyre",
+        "mother",
+        "uncle",
+        "john eyre",
+        "paper",
+        "slip"
+      ],
+      "reference_answer": "Jane and the Rivers siblings (St. John, Diana, Mary) are cousins. St. John's full name is St. John Eyre Rivers — his mother was an Eyre, sister to both Jane's father and their uncle John Eyre of Madeira. St. John discovered Jane's identity when he saw 'Jane Eyre' written on a slip of paper (the margin of a portrait cover). Uncle John Eyre left his fortune of 20,000 pounds entirely to Jane.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_multi_003",
+      "question": "Describe the sequence of events that led to the interruption of Jane and Rochester's wedding.",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1237,
+        1239,
+        1376
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "briggs",
+        "solicitor",
+        "mason",
+        "impediment",
+        "wife",
+        "living"
+      ],
+      "reference_answer": "During the wedding ceremony, Mr. Briggs, a solicitor from London, declared an impediment — that Rochester had a living wife. Richard Mason confirmed: 'She is now living at Thornfield Hall... I am her brother.' Mr. Briggs had been contacted by Jane's uncle John Eyre in Madeira, who learned of the marriage through Mason. Rochester then took everyone to the third storey to show them Bertha, his mad wife.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_multi_004",
+      "question": "Describe the typhus epidemic at Lowood and its consequences for the institution.",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        922
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "45",
+        "80",
+        "typhus",
+        "inquiry",
+        "brocklehurst",
+        "conditions"
+      ],
+      "reference_answer": "In spring, typhus fever broke out at Lowood, with 45 out of 80 girls falling ill at once. The epidemic revealed the school's terrible conditions — unhealthy site, bad food, brackish water, and wretched clothing. Mr. Brocklehurst and his family never came near the school during this time. A public inquiry followed, leading to a new building in a better location, improved diet and clothing, and new regulations. Brocklehurst remained as treasurer but was aided by a committee.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_table_001",
+      "question": "What were the specific physical descriptions of the Reed children — John, Eliza, and Georgiana?",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        812,
+        803
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "john",
+        "stout",
+        "dingy",
+        "eliza",
+        "headstrong",
+        "georgiana",
+        "golden",
+        "curls"
+      ],
+      "reference_answer": "John Reed was a schoolboy of 14, large and stout for his age, with a dingy unwholesome skin, thick lineaments, heavy limbs, and large extremities — a bully who gorged at table. Eliza was headstrong and selfish with a turn for commerce, selling eggs and lending money at 50-60% interest. Georgiana was beautiful with pink cheeks, golden curls, and blue eyes but had a spoiled temper.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_comparison_001",
+      "question": "Compare how Rochester and St. John Rivers each proposed to Jane and her responses.",
+      "category": "comparison",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1412,
+        1432,
+        1474
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "rochester",
+        "equal",
+        "love",
+        "st. john",
+        "missionary",
+        "duty",
+        "refused"
+      ],
+      "reference_answer": "Rochester proposed out of genuine love on Midsummer-eve under the chestnut tree, declaring Jane his equal: 'My bride is here... because my equal is here, and my likeness.' Jane accepted joyfully. St. John proposed repeatedly as a matter of duty, wanting Jane as a missionary's wife in India — 'God and nature intended you for a missionary's wife.' Jane refused the marriage, saying 'I scorn your idea of love,' though she offered to go as his sister/assistant. She recognized St. John's proposal lacked love.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_comparison_002",
+      "question": "Compare the fates of Eliza and Georgiana Reed after their mother's death.",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1166,
+        1167
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "eliza",
+        "nunnery",
+        "lisle",
+        "convent",
+        "georgiana",
+        "wealthy",
+        "marriage"
+      ],
+      "reference_answer": "After Mrs. Reed's death, Eliza departed for a religious house near Lisle on the Continent to examine Roman Catholic dogmas. She eventually took the veil, became superior of the convent, and endowed it with her fortune. Georgiana, by contrast, made an advantageous match with a wealthy worn-out man of fashion. Their paths diverged completely — one to religious austerity, the other to social advancement.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_comparison_003",
+      "question": "How do Miss Temple and Mr. Brocklehurst differ in their treatment of the students at Lowood?",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        894,
+        871,
+        867
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "temple",
+        "kind",
+        "bread",
+        "cheese",
+        "brocklehurst",
+        "hypocrite",
+        "austerity"
+      ],
+      "reference_answer": "Miss Temple was kind, just, and intelligent — when breakfast porridge was burnt and inedible, she ordered bread and cheese for all the girls on her own responsibility. Mr. Brocklehurst was a hypocrite who preached austerity for the schoolgirls while his own wife and daughters wore velvet, silk, furs, ostrich plumes, and elaborate curls. He publicly humiliated Jane by calling her a liar before the whole school and placed her on a high stool as punishment.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_negation_001",
+      "question": "Did Helen Burns die of typhus fever during the epidemic at Lowood?",
+      "category": "negation",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        914,
+        829,
+        1162
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "consumption",
+        "not",
+        "typhus",
+        "tuberculosis"
+      ],
+      "reference_answer": "No, Helen Burns did not die of typhus. While 45 out of 80 girls were struck with typhus during the epidemic, Helen died of consumption (tuberculosis), a separate illness. She died in Miss Temple's room with Jane beside her, saying 'I am very happy, Jane' and 'I believe; I have faith: I am going to God.'",
+      "is_answerable": true
+    },
+    {
+      "id": "je_negation_002",
+      "question": "Was Blanche Ingram genuinely in love with Rochester?",
+      "category": "negation",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1185,
+        1084,
+        1200
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "mercenary",
+        "fortune",
+        "not",
+        "genuine",
+        "coldness"
+      ],
+      "reference_answer": "No, Blanche Ingram was not genuinely in love with Rochester. Her mind was poor and her heart barren. Rochester himself confirmed this — he deliberately caused a rumour that his fortune was not a third of what was supposed, and Blanche's coldness in response confirmed her mercenary nature. He had courted her specifically to make Jane jealous, never intending to marry her.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_negation_003",
+      "question": "Did Rochester acknowledge Adele as his biological daughter?",
+      "category": "negation",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1022,
+        1015,
+        994
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "doubts",
+        "no",
+        "proof",
+        "pilot",
+        "paternity",
+        "celine"
+      ],
+      "reference_answer": "No, Rochester did not acknowledge Adele as his biological daughter. While her mother Celine Varens 'affirmed she was my daughter,' Rochester doubted it, saying 'I see no proofs of such grim paternity written in her countenance: Pilot is more like me than she.' He took her in as his ward out of compassion when Celine abandoned her, not out of parental recognition.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_paraphrase_001",
+      "question": "What was the famous speech Jane gave to Rochester about being his equal despite her social standing?",
+      "category": "paraphrased",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1183,
+        1314,
+        1185
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "poor",
+        "obscure",
+        "plain",
+        "little",
+        "soulless",
+        "heartless",
+        "soul",
+        "heart"
+      ],
+      "reference_answer": "During Rochester's proposal scene, Jane declared: 'Do you think, because I am poor, obscure, plain, and little, I am soulless and heartless? You think wrong! — I have as much soul as you, — and full as much heart!' She also said 'I am no bird; and no net ensnares me; I am a free human being with an independent will.'",
+      "is_answerable": true
+    },
+    {
+      "id": "je_paraphrase_002",
+      "question": "What did the novel say about how women feel compared to men regarding their need for action and purpose?",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        966,
+        851,
+        1356
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "women",
+        "feel",
+        "men",
+        "exercise",
+        "faculties",
+        "field",
+        "efforts"
+      ],
+      "reference_answer": "Jane reflects: 'Women are supposed to be very calm generally: but women feel just as men feel; they need exercise for their faculties, and a field for their efforts, as much as their brothers do.' This passage is one of the novel's most famous feminist statements, appearing as Jane contemplates the limitations placed on women.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_paraphrase_003",
+      "question": "What did Helen Burns say about the relationship between being hated by the world and having a clear conscience?",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        900,
+        1387,
+        1426
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "world",
+        "hated",
+        "wicked",
+        "conscience",
+        "approved",
+        "friends"
+      ],
+      "reference_answer": "Helen Burns told Jane: 'If all the world hated you, and believed you wicked, while your own conscience approved you, and absolved you from guilt, you would not be without friends.' This reflects Helen's philosophy of inner moral strength and Christian forbearance.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_paraphrase_004",
+      "question": "How did Rochester describe his connection to Jane using the metaphor of a string?",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1181
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "string",
+        "ribs",
+        "knotted",
+        "corresponding"
+      ],
+      "reference_answer": "Rochester said: 'I sometimes have a queer feeling with regard to you — especially when you are near me, as now: it is as if I had a string somewhere under my left ribs, tightly and inextricably knotted to a similar string situated in the corresponding quarter of your little frame.'",
+      "is_answerable": true
+    },
+    {
+      "id": "je_paraphrase_005",
+      "question": "What was Rochester's story about the French opera dancer he was involved with before Jane?",
+      "category": "paraphrased",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1022,
+        1021,
+        1015
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "celine",
+        "varens",
+        "paris",
+        "vicomte",
+        "balcony",
+        "betrayed"
+      ],
+      "reference_answer": "Rochester had a 'grande passion' for Celine Varens, a French opera-dancer, whom he installed in a Paris hotel with servants, carriage, diamonds, and cashmeres. One evening, watching from a balcony, he saw Celine arrive with another man — a young vicomte. He overheard them mocking him. He confronted them, ended the relationship, gave Celine a purse, and fought the vicomte at the Bois de Boulogne, leaving 'a bullet in one of his poor etiolated arms.' Celine later abandoned her daughter Adele and ran away to Italy with a musician.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_adversarial_001",
+      "question": "What role did Mr. Brocklehurst play in the fire at Thornfield Hall?",
+      "category": "adversarial",
+      "difficulty": "hard",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_adversarial_002",
+      "question": "How did Jane use her inheritance money to rebuild Lowood Institution?",
+      "category": "adversarial",
+      "difficulty": "hard",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_adversarial_003",
+      "question": "What happened when St. John Rivers married Rosamond Oliver?",
+      "category": "adversarial",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_unanswerable_001",
+      "question": "What was the exact date when Jane Eyre was born?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_unanswerable_002",
+      "question": "What was the name of Mr. Rochester's mother?",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_unanswerable_003",
+      "question": "How many rooms does Thornfield Hall have in total?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_unanswerable_004",
+      "question": "What was the name of Jane and Rochester's firstborn son?",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_unanswerable_005",
+      "question": "What year is Jane Eyre set in?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "je_multi_005",
+      "question": "What was the supernatural event that brought Jane back to Rochester, and how was it later confirmed?",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1439,
+        1479,
+        1117
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "jane",
+        "voice",
+        "rochester",
+        "crying",
+        "coming",
+        "wait"
+      ],
+      "reference_answer": "While Jane was nearly yielding to St. John's pressure to marry him, she heard Rochester's voice cry 'Jane! Jane! Jane!' She responded 'I am coming! Wait for me!' and 'Where are you?' When Jane later found Rochester at Ferndean, he revealed that on that same Monday night, he had indeed cried out 'Jane! Jane! Jane!' and heard her reply — confirming the supernatural connection between them.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_table_002",
+      "question": "Describe the charades scene at the house party and what word was being acted out.",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1081,
+        1082,
+        1223
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "bridewell",
+        "bride",
+        "wedding",
+        "well",
+        "eliezer",
+        "rebecca",
+        "prisoner"
+      ],
+      "reference_answer": "The word being acted out was 'Bridewell.' It was performed in three scenes: 'Bride' showed a mock wedding between Rochester and Miss Ingram; a scene at a 'well' depicted the biblical story of Eliezer and Rebecca; and 'Bridewell' showed Rochester as a chained prisoner. Colonel Dent solved the word.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_table_003",
+      "question": "Describe the guests at the Thornfield house party — who were the main families and individuals present?",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1080,
+        1070,
+        1088
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "ingram",
+        "eshton",
+        "lynn",
+        "dent"
+      ],
+      "reference_answer": "The house party included: The Ingram family (Dowager Lady Ingram, her daughters Blanche and Mary, and son Lord Ingram/Theodore); the Eshton family (Mr. Eshton the magistrate, Mrs. Eshton, and daughters Amy and Louisa); the Lynns (Sir George Lynn, recently elected member for Millcote, Lady Lynn, and sons Henry and Frederick); and Colonel Dent with Mrs. Dent. Mr. Mason also arrived unexpectedly from Jamaica.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_table_004",
+      "question": "What were the key locations and their distances mentioned in the novel relative to Thornfield Hall?",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1089,
+        939,
+        931
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "hay",
+        "millcote",
+        "gateshead"
+      ],
+      "reference_answer": "Hay village was 2 miles from Thornfield. Millcote, a large manufacturing town, was 6 miles away. The Leas (Mr. Eshton's place) was 10 miles on the other side of Millcote. Ingram Park was 20 miles off. Gateshead was 100 miles from Thornfield. Ferndean was 30 miles from the Rochester Arms inn near Thornfield. The original Lowood school was 50 miles from Gateshead.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_table_005",
+      "question": "What were the different monetary amounts mentioned throughout Jane's story?",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1289,
+        1341
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "fifteen",
+        "thirty",
+        "twenty",
+        "thousand",
+        "shillings",
+        "salary"
+      ],
+      "reference_answer": "Jane's salary at Lowood was 15 pounds per annum. Her governess salary at Thornfield was 30 pounds. She had only 5 shillings when leaving for Gateshead; Rochester gave her 10 pounds, keeping 40 as banker. When fleeing Thornfield she had 20 shillings, paying 20 of the 30 shillings coach fare. Her school salary at Morton was 30 pounds. She inherited 20,000 pounds, dividing it into four shares of 5,000 each. Bertha Mason's dowry was 30,000 pounds. Grace Poole earned 200 pounds a year.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_014",
+      "question": "What happened to Mr. Mason when he was attacked on the third storey of Thornfield?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1122,
+        1117,
+        1239
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "bitten",
+        "shoulder",
+        "arm",
+        "blood",
+        "sucked",
+        "tigress"
+      ],
+      "reference_answer": "Mr. Mason was attacked by Bertha on the third storey — bitten and torn on his shoulder and arm. He described the attack: 'She bit me... she worried me like a tigress' and 'She sucked the blood: she said she'd drain my heart.' Jane tended to Mason's wounds for hours while Rochester fetched Mr. Carter the surgeon, and Mason was secretly smuggled out at dawn.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_015",
+      "question": "How does the novel end for the main characters — Jane, Rochester, and St. John?",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1261,
+        1458,
+        1262
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "reader",
+        "married",
+        "blind",
+        "sight",
+        "son",
+        "india",
+        "missionary"
+      ],
+      "reference_answer": "'Reader, I married him.' Jane and Rochester married quietly at Ferndean with only the parson and clerk present. Rochester was blind for the first two years but then recovered partial sight in one eye — enough to see their firstborn son, who inherited his large, brilliant black eyes. They had been married ten years at the time of narration. St. John Rivers went to India as a missionary, never married, and was near death at the novel's close. Diana married Captain Fitzjames and Mary married Mr. Wharton.",
+      "is_answerable": true
+    },
+    {
+      "id": "je_factual_016",
+      "question": "What was the scene when Rochester disguised himself as a gypsy fortune-teller?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1099,
+        1107,
+        1204
+      ],
+      "expected_sources": [
+        "jane-eyre-charlotte-bronte.pdf"
+      ],
+      "expected_keywords": [
+        "gypsy",
+        "red cloak",
+        "bonnet",
+        "fortune",
+        "disguise",
+        "ring"
+      ],
+      "reference_answer": "Rochester disguised himself as an old gypsy woman wearing a red cloak and black bonnet to tell fortunes to the house party guests. Miss Ingram went first and returned cold and dissatisfied. Jane went last, and the gypsy spoke intimately about her feelings and hidden happiness. Jane eventually recognized Rochester by his hand with a broad ring and unmasked the disguise. He then asked about Mason's arrival and was devastated: 'Jane, I've got a blow; I've got a blow, Jane!'",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_001",
+      "question": "What is Tom Mitchell's formal definition of Machine Learning?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        18,
+        518,
+        67
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "experience",
+        "task",
+        "performance",
+        "measure",
+        "improves"
+      ],
+      "reference_answer": "Tom Mitchell's 1997 definition states: 'A computer program is said to learn from experience E with respect to some task T and some performance measure P, if its performance on T, as measured by P, improves with experience E.'",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_002",
+      "question": "How many features does the MNIST dataset have and how is it split into training and test sets?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        133,
+        740,
+        537
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "784",
+        "28",
+        "pixels",
+        "60000",
+        "10000",
+        "70000"
+      ],
+      "reference_answer": "The MNIST dataset contains 70,000 images of handwritten digits, each 28x28 pixels, giving 784 features per image. Each pixel has an intensity value from 0 (white) to 255 (black). It is split into 60,000 training images and 10,000 test images.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_003",
+      "question": "What is the Normal Equation for linear regression and what is its computational complexity?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        172,
+        331,
+        332
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "theta",
+        "inverse",
+        "transpose",
+        "complexity",
+        "n"
+      ],
+      "reference_answer": "The Normal Equation is: theta_hat = (X^T . X)^(-1) . X^T . y. Its computational complexity is O(n^2.4) to O(n^3) for inverting the n x n matrix, and linear O(m) with respect to the number of training instances. Doubling the number of features multiplies computation time by roughly 5.3 to 8 times.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_004",
+      "question": "What is the No Free Lunch theorem in machine learning?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        55,
+        753,
+        366
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "david wolpert",
+        "1996",
+        "no assumption",
+        "no reason",
+        "prefer",
+        "model"
+      ],
+      "reference_answer": "The No Free Lunch (NFL) theorem was proposed by David Wolpert in 1996. It states that if you make absolutely no assumption about the data, there is no reason to prefer one model over any other. There is no model that is guaranteed to work better on all possible datasets.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_005",
+      "question": "What is the difference between Batch Gradient Descent, Stochastic Gradient Descent, and Mini-batch Gradient Descent?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        181,
+        184,
+        702
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "whole",
+        "training set",
+        "one",
+        "random",
+        "instance",
+        "mini-batch"
+      ],
+      "reference_answer": "Batch Gradient Descent uses the whole training set to compute gradients at each step, making it slow for large datasets but supporting no out-of-core learning. Stochastic Gradient Descent picks one random instance per step, is faster, supports out-of-core learning, and can escape local minima via its randomness. Mini-batch Gradient Descent computes gradients on small random sets called mini-batches, combining advantages of both approaches.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_006",
+      "question": "What are the differences between Ridge Regression, Lasso Regression, and Elastic Net?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        703,
+        198,
+        200
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "l2",
+        "l1",
+        "ridge",
+        "lasso",
+        "elastic",
+        "sparse",
+        "feature selection"
+      ],
+      "reference_answer": "Ridge Regression (Tikhonov regularization) adds an l2 norm penalty term (alpha * sum of squared weights) to the cost function. Lasso Regression uses an l1 norm penalty (alpha * sum of absolute weights), which tends to eliminate weights of least important features, producing a sparse model with automatic feature selection. Elastic Net mixes both: a ratio r controls the blend where r=0 is Ridge and r=1 is Lasso. Elastic Net is preferred over Lasso when features outnumber training instances or when features are strongly correlated.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_007",
+      "question": "What is the Gini impurity formula used in Decision Trees?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        248,
+        251,
+        430
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "gini",
+        "1",
+        "sum",
+        "ratio",
+        "class",
+        "squared"
+      ],
+      "reference_answer": "Gini impurity is calculated as: G_i = 1 - sum(p_{i,k}^2) where p_{i,k} is the ratio of class k instances among the training instances in the i-th node. For example, a depth-2 left node with 0 Setosa, 49 Versicolor, and 5 Virginica out of 54 instances has Gini = 1 - (0/54)^2 - (49/54)^2 - (5/54)^2 = 0.168.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_008",
+      "question": "What is the CART algorithm and what type of trees does it produce?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        252,
+        364,
+        723
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "classification",
+        "regression",
+        "binary",
+        "greedy",
+        "single feature",
+        "threshold"
+      ],
+      "reference_answer": "CART (Classification And Regression Tree) is the algorithm used by Scikit-Learn for Decision Trees. It produces only binary trees (nodes always have exactly two children). It works by splitting using a single feature k and threshold t_k to minimize impurity at each step. It is a greedy algorithm — it searches for the optimal split at the current level without considering whether it will lead to the best tree overall.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_009",
+      "question": "What is the California housing dataset used in the book and how many instances does it contain?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        61,
+        60
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "california",
+        "census",
+        "1990",
+        "20640"
+      ],
+      "reference_answer": "The California housing dataset is based on 1990 California census data. It contains 20,640 instances with 10 attributes: longitude, latitude, housing_median_age, total_rooms, total_bedrooms, population, households, median_income, median_house_value, and ocean_proximity. Block groups have populations of 600 to 3,000 people. The median house value is capped at $500,000.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_010",
+      "question": "What was the strongest predictor of median house value in the California housing dataset?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        95,
+        91,
+        93
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "median_income",
+        "0.687",
+        "correlation"
+      ],
+      "reference_answer": "The strongest predictor of median house value was median_income with a correlation coefficient of 0.687170. The next most important features were rooms_per_household (0.199343) and bedrooms_per_room (-0.260070, negative correlation meaning lower ratio = more expensive homes).",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_011",
+      "question": "What is the difference between hard margin and soft margin classification in SVMs?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        219,
+        234,
+        232
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "hard",
+        "linearly separable",
+        "soft",
+        "margin violations",
+        "C"
+      ],
+      "reference_answer": "Hard margin classification strictly requires all instances to be off the street and on the correct side, but only works if data is linearly separable and is sensitive to outliers. Soft margin classification balances between a wide street and limiting margin violations. The C hyperparameter controls this balance: smaller C gives a wider street with more violations, while larger C gives a narrower margin with fewer violations.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_012",
+      "question": "What is the Gaussian RBF kernel formula and what does the gamma parameter control?",
+      "category": "factual",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        226,
+        225,
+        705
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "rbf",
+        "radial",
+        "exp",
+        "gamma",
+        "regularization",
+        "overfitting"
+      ],
+      "reference_answer": "The Gaussian RBF (Radial Basis Function) kernel formula is: phi(x, l) = exp(-gamma * ||x - l||^2). The gamma parameter acts as a regularization hyperparameter: if gamma is too large, the bell-shaped curve narrows, leading to overfitting (each instance's range of influence is too small). If gamma is too small, the curve is too wide, leading to underfitting.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_multi_001",
+      "question": "Compare the performance of different models on the California housing dataset including their RMSE scores.",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        9,
+        116,
+        260
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "linear",
+        "68628",
+        "decision tree",
+        "random forest",
+        "52634",
+        "49959"
+      ],
+      "reference_answer": "On the California housing dataset: Linear Regression had an RMSE of $68,628. Decision Tree had 0.0 RMSE on training (overfitting) but 71,199 on cross-validation. Random Forest had 22,542 on training and 52,634 on cross-validation. The best GridSearchCV result was Random Forest with max_features=6 and n_estimators=30 achieving RMSE of 49,959. The final test set RMSE was 48,209.6.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_multi_002",
+      "question": "Explain the concept of overfitting and underfitting in terms of bias and variance tradeoff.",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        193,
+        192,
+        196
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "bias",
+        "variance",
+        "irreducible",
+        "generalization"
+      ],
+      "reference_answer": "The generalization error can be expressed as the sum of three types of error: Bias (from wrong assumptions, e.g., assuming data is linear when it's quadratic — leads to underfitting), Variance (from excessive sensitivity to small variations in training data — leads to overfitting), and Irreducible error (due to noise in the data itself). Increasing model complexity reduces bias but increases variance, and vice versa. This is the bias/variance tradeoff.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_multi_003",
+      "question": "Explain the precision-recall tradeoff using the MNIST digit 5 classifier as an example.",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        149,
+        144,
+        145
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "precision",
+        "recall",
+        "threshold",
+        "sgd",
+        "f1"
+      ],
+      "reference_answer": "For the MNIST 5-detector, the SGDClassifier achieved precision of 76.87% (4344/5651) and recall of 79.14% (4344/5421), giving an F1 score of 0.7847. The classifier uses a threshold of 0 by default for its decision function. By raising the threshold to 70,000, precision increases to 90% but recall drops to 64%. The ROC AUC was 0.9706. A Random Forest classifier achieved much better results: 98.5% precision and 82.8% recall with ROC AUC of 0.9931.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_multi_004",
+      "question": "What are the key differences between Bagging and Boosting ensemble methods?",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        710,
+        268,
+        282
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "bagging",
+        "bootstrap",
+        "parallel",
+        "boosting",
+        "sequential",
+        "weak"
+      ],
+      "reference_answer": "Bagging (Bootstrap Aggregating, coined by Breiman in 1996) trains predictors independently, each on a random subset of training data sampled with replacement. Predictions are aggregated by voting or averaging. Boosting trains predictors sequentially, where each new predictor corrects its predecessor by focusing on misclassified instances. AdaBoost adjusts instance weights, while Gradient Boosting fits new predictors to residual errors. Bagging reduces variance; boosting reduces bias.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_multi_005",
+      "question": "Describe the different faster optimizers for training deep neural networks and when to use each one.",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        423,
+        429,
+        431
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "momentum",
+        "nesterov",
+        "adagrad",
+        "rmsprop",
+        "adam"
+      ],
+      "reference_answer": "Momentum optimization (Polyak, 1964) uses beta=0.9 typically, achieving 10x faster convergence than plain GD. Nesterov Accelerated Gradient (1983) measures gradient at a lookahead position. AdaGrad adapts learning rates per dimension but decays too fast — should NOT be used for deep networks. RMSProp fixes AdaGrad with exponential decay (beta=0.9). Adam (Adaptive moment estimation) combines Momentum and RMSProp with beta_1=0.9, beta_2=0.999, epsilon=10^-8. The book states: 'You should almost always use Adam optimization.'",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_013",
+      "question": "What is dropout regularization and who proposed it?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        442,
+        540,
+        445
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "hinton",
+        "2012",
+        "50",
+        "percent",
+        "neurons",
+        "randomly",
+        "dropped"
+      ],
+      "reference_answer": "Dropout was proposed by G. E. Hinton in 2012. During training, every neuron (including input but excluding output) has a probability p (typically 50%) of being temporarily dropped out — meaning it is entirely ignored during that training step. At test time, input weights are multiplied by the keep probability (1-p). State-of-the-art networks got 1-2% accuracy boost from dropout. With 95% baseline accuracy, a 2% boost means roughly 40% error reduction.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_014",
+      "question": "What is Batch Normalization and what improvements did it achieve?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        542,
+        404,
+        403
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "ioffe",
+        "szegedy",
+        "2015",
+        "zero-centers",
+        "normalizes",
+        "14",
+        "fewer"
+      ],
+      "reference_answer": "Batch Normalization was proposed by Sergey Ioffe and Christian Szegedy in 2015. It zero-centers and normalizes inputs, then scales and shifts them using four learned parameters per layer: gamma (scale), beta (offset), mu (mean), and sigma (standard deviation). BN achieved the same accuracy with 14 times fewer training steps and reached 4.9% top-5 validation error on ImageNet, exceeding human raters.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_015",
+      "question": "What is the recommended default configuration for a deep neural network according to the book?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        450,
+        451,
+        404
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "he",
+        "initialization",
+        "elu",
+        "batch normalization",
+        "dropout",
+        "adam"
+      ],
+      "reference_answer": "The book's recommended default DNN configuration is: He initialization for weights, ELU activation function, Batch Normalization for normalization, Dropout for regularization, Adam optimizer, and no learning rate schedule. The activation function ranking is: ELU > leaky ReLU > ReLU > tanh > logistic.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_016",
+      "question": "What is the LSTM cell and who proposed it?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        589,
+        592,
+        591
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "hochreiter",
+        "schmidhuber",
+        "1997",
+        "long",
+        "short",
+        "term",
+        "memory",
+        "forget",
+        "gate"
+      ],
+      "reference_answer": "The LSTM (Long Short-Term Memory) cell was proposed in 1997 by Sepp Hochreiter and Jurgen Schmidhuber. It manages two state vectors: h(t) for short-term state and c(t) for long-term state. It has four fully connected layers: a main layer g(t), a forget gate f(t), an input gate i(t), and an output gate o(t). Gate controllers use the logistic activation function (outputs 0 to 1). TensorFlow initializes the forget bias to a vector of 1s to prevent forgetting everything at the start.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_factual_017",
+      "question": "What is the GRU cell and how does it differ from LSTM?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        593,
+        591
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "cho",
+        "2014",
+        "simplified",
+        "single",
+        "gate",
+        "merged"
+      ],
+      "reference_answer": "The GRU (Gated Recurrent Unit) was proposed by Kyunghyun Cho et al. in 2014. It is a simplified version of LSTM that merges both state vectors into a single h(t). It uses a single gate controller that controls both the forget and input gates simultaneously. There is no output gate; the full state vector is output at every time step. Despite being simpler, GRUs perform comparably to LSTMs on many tasks.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_table_001",
+      "question": "What were the feature importances for the California housing random forest model?",
+      "category": "table",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        126,
+        76
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "median_income",
+        "0.3265",
+        "inland",
+        "0.1533"
+      ],
+      "reference_answer": "The top 5 feature importances from the Random Forest model were: median_income (0.3265), INLAND (0.1533), pop_per_hhold (0.1131), bedrooms_per_room (0.0779), and longitude (0.0714). Median income was by far the most important predictor of house value.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_table_002",
+      "question": "What is the comparison table for different gradient descent algorithms in terms of speed and hyperparameters?",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        185,
+        701,
+        166
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "normal equation",
+        "batch",
+        "stochastic",
+        "mini-batch",
+        "out-of-core",
+        "hyperparameters"
+      ],
+      "reference_answer": "The comparison from Table 4-1: Normal Equation is fast for large m, has no out-of-core support, is slow for large n, and has 0 hyperparameters. Batch GD is slow for large m, no out-of-core, fast for large n, 2 hyperparameters. Stochastic GD is fast for large m, supports out-of-core, fast for large n, 2+ hyperparameters. Mini-batch GD is fast for large m, supports out-of-core, fast for large n, 2+ hyperparameters.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_table_003",
+      "question": "Compare the computational complexity of LinearSVC versus SVC in Scikit-Learn.",
+      "category": "table",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        228,
+        220,
+        230
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "linearsvc",
+        "liblinear",
+        "svc",
+        "libsvm",
+        "kernel"
+      ],
+      "reference_answer": "LinearSVC is based on the liblinear library with complexity O(m x n), does not support the kernel trick, and is efficient for large datasets. SVC is based on the libsvm library with complexity O(m^2 x n) to O(m^3 x n), supports the kernel trick, and is much slower for large datasets but can learn nonlinear boundaries. SGDClassifier offers O(m x n) with out-of-core support but no kernel trick.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_table_004",
+      "question": "What were the open source deep learning libraries listed in the book and their release years?",
+      "category": "table",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        325
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "tensorflow",
+        "2015",
+        "theano",
+        "2010",
+        "caffe",
+        "2013",
+        "torch",
+        "2002"
+      ],
+      "reference_answer": "Table 9-1 listed: Torch (2002), Theano (2010), Caffe (2013), Deeplearning4j (2014), H2O (2014), MXNet (2015), and TensorFlow (2015). TensorFlow was open-sourced in November 2015.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_table_005",
+      "question": "What architecture did DeepMind use for its DQN to play Atari games?",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        684,
+        546,
+        547
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "conv",
+        "layers",
+        "32",
+        "64",
+        "512",
+        "relu"
+      ],
+      "reference_answer": "The DQN architecture for Ms. Pac-Man used: Input preprocessed to 88x80 grayscale pixels, 3 convolutional layers (32 maps 8x8 stride 4, 64 maps 4x4 stride 2, 64 maps 3x3 stride 1), then 2 fully connected layers (512 hidden neurons and 9 output neurons for the 9 discrete actions). It used SAME padding, ReLU activation, and He initialization (variance_scaling_initializer).",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_comparison_001",
+      "question": "Compare Decision Trees and Random Forests in terms of interpretability and performance.",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        116,
+        117,
+        753
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "white box",
+        "black box",
+        "interpretable",
+        "ensemble",
+        "overfitting"
+      ],
+      "reference_answer": "Decision Trees are white box models (interpretable — you can understand exactly why a prediction was made) while Random Forests are black box models. Decision Trees are prone to overfitting (the training RMSE of 0.0 on California housing demonstrates this) and are sensitive to training set rotation. Random Forests aggregate many Decision Trees trained on random subsets with random feature selection, significantly reducing overfitting. On the housing dataset, Random Forest cross-validation RMSE was 52,634 vs Decision Tree's 71,199.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_comparison_002",
+      "question": "What is the difference between Gini impurity and entropy for Decision Trees, and when should each be used?",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        255,
+        537,
+        212
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "gini",
+        "faster",
+        "default",
+        "entropy",
+        "balanced"
+      ],
+      "reference_answer": "Gini impurity and entropy produce mostly similar trees. Gini is slightly faster to compute and is the default in Scikit-Learn. Gini tends to isolate the most frequent class in its own branch, while entropy produces slightly more balanced trees. Gini is calculated as G_i = 1 - sum(p_{i,k}^2), while entropy is H_i = -sum(p_{i,k} * log(p_{i,k})).",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_comparison_003",
+      "question": "Compare autoencoders and variational autoencoders.",
+      "category": "comparison",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        632,
+        634,
+        633
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "autoencoder",
+        "reconstruction",
+        "variational",
+        "generative",
+        "probabilistic",
+        "gaussian"
+      ],
+      "reference_answer": "Standard autoencoders learn to copy inputs to outputs under constraints (e.g., undercomplete representation), minimizing reconstruction loss. Variational autoencoders (VAEs), introduced in 2014 by Kingma and Welling, are probabilistic and generative. The encoder produces a mean (mu) and standard deviation (sigma), and codings are sampled from a Gaussian distribution. A latent loss (KL divergence) pushes codings toward a standard Gaussian, enabling generation of new instances by sampling from the latent space.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_negation_001",
+      "question": "Should AdaGrad be used for training deep neural networks?",
+      "category": "negation",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        428,
+        702,
+        427
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "not",
+        "should not",
+        "stops",
+        "too early",
+        "decays",
+        "learning rate"
+      ],
+      "reference_answer": "No, AdaGrad should NOT be used for training deep neural networks. While it adapts the learning rate for each dimension (decaying faster for steep dimensions), its learning rate decays too aggressively, often stopping training too early before reaching the global optimum. RMSProp fixes this problem by using exponential decay instead of accumulating all past squared gradients.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_negation_002",
+      "question": "Can the CART algorithm produce trees with more than two children per node?",
+      "category": "negation",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        248,
+        101,
+        151
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "no",
+        "binary",
+        "only",
+        "two",
+        "id3"
+      ],
+      "reference_answer": "No, the CART algorithm produces only binary trees — nodes always have exactly two children. Other algorithms like ID3 can produce nodes with more than two children, but Scikit-Learn uses CART exclusively.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_negation_003",
+      "question": "Is finding the optimal Decision Tree computationally feasible?",
+      "category": "negation",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        252,
+        281
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "np-complete",
+        "exponential",
+        "greedy"
+      ],
+      "reference_answer": "No, finding the optimal Decision Tree is an NP-Complete problem requiring O(exp(m)) time. This is why Scikit-Learn uses the CART algorithm, which is a greedy algorithm that searches for the optimal split at each level without guaranteeing the globally optimal tree. The prediction complexity is O(log_2(m)) but training complexity is O(n x m log(m)).",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_paraphrase_001",
+      "question": "How does regularization help prevent overfitting in machine learning models?",
+      "category": "paraphrased",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        49,
+        194,
+        702
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "constraining",
+        "simpler",
+        "reduce",
+        "overfitting"
+      ],
+      "reference_answer": "Regularization is the process of constraining a model to make it simpler and reduce the risk of overfitting. It limits the degrees of freedom the model has to fit the training data, which improves generalization to new data. Examples include adding l1 or l2 penalty terms to the cost function (Lasso, Ridge), early stopping, and dropout in neural networks. A hyperparameter controls the amount of regularization.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_paraphrase_002",
+      "question": "Explain what the kernel trick does in Support Vector Machines.",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        240,
+        238,
+        712
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "kernel",
+        "dot product",
+        "transformed",
+        "space",
+        "without",
+        "actually",
+        "transforming"
+      ],
+      "reference_answer": "The kernel trick allows SVMs to compute the dot product of two vectors in a high-dimensional transformed feature space without actually transforming the vectors into that space. The formula is K(a,b) = phi(a)^T . phi(b). This makes it possible to get the same result as if you had transformed the data to a higher dimension, but at much lower computational cost. Common kernels include Linear, Polynomial, Gaussian RBF, and Sigmoid. Mercer's theorem guarantees that if K satisfies certain conditions, a valid mapping phi exists.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_paraphrase_003",
+      "question": "What is transfer learning and why is it useful for deep learning?",
+      "category": "paraphrased",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        388,
+        411,
+        421
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "reuse",
+        "lower",
+        "layers",
+        "pretrained",
+        "network"
+      ],
+      "reference_answer": "Transfer learning involves reusing the lower layers of a pretrained neural network for a new task. The lower layers tend to learn general features (edges, textures) that are useful across many tasks, while upper layers learn task-specific features. This allows training on smaller datasets and speeds up convergence. It is one of the most important techniques in deep learning practice.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_paraphrase_004",
+      "question": "What was Geoffrey Hinton's contribution to early stopping as a regularization technique?",
+      "category": "paraphrased",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        201,
+        702,
+        215
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "hinton",
+        "beautiful",
+        "free",
+        "lunch",
+        "validation",
+        "minimum"
+      ],
+      "reference_answer": "Geoffrey Hinton called early stopping a 'beautiful free lunch' as a regularization technique. Early stopping works by monitoring the validation error during training and stopping when it reaches a minimum. This prevents overfitting without requiring additional computational cost or complex hyperparameter tuning — hence 'free lunch.'",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_paraphrase_005",
+      "question": "What is the curse of dimensionality and how does it affect machine learning?",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        294,
+        779,
+        291
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [
+        "high",
+        "dimensions",
+        "sparse",
+        "far",
+        "apart"
+      ],
+      "reference_answer": "The curse of dimensionality describes how in high-dimensional spaces, training instances become very sparse and far from each other. A random point in a unit square has a 0.4% chance of being within 0.001 of a border, but in a 10,000-dimensional hypercube it's over 99.999999%. The average distance between two random points is ~0.52 in a unit square but ~408.25 in a 1,000,000-dimensional hypercube. This means more dimensions require exponentially more training data to maintain the same density.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_adversarial_001",
+      "question": "What hyperparameters does the Normal Equation require for training?",
+      "category": "adversarial",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        170
+      ],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "The Normal Equation requires zero hyperparameters. It is a direct closed-form solution that computes the optimal parameters in one step without iterative optimization.",
+      "is_answerable": true
+    },
+    {
+      "id": "ml_adversarial_002",
+      "question": "What deep learning framework did the book recommend for building convolutional neural networks on iOS devices?",
+      "category": "adversarial",
+      "difficulty": "hard",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "ml_adversarial_003",
+      "question": "What was the accuracy of BERT fine-tuned on MNIST according to the book?",
+      "category": "adversarial",
+      "difficulty": "hard",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "ml_unanswerable_001",
+      "question": "What is the recommended batch size for training GPT models according to the book?",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "ml_unanswerable_002",
+      "question": "What transformer architecture does the book describe for natural language processing?",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "ml_unanswerable_003",
+      "question": "What cloud GPU pricing does the book compare for training neural networks?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "ml_unanswerable_004",
+      "question": "What specific version of Python does the book require for all code examples?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "ml_unanswerable_005",
+      "question": "What is the book's recommendation for handling class imbalance in multi-label classification?",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "pa_factual_001",
+      "question": "What type of keyboard does the KORG Pa1000 have, and how many keys does it have?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1507,
+        3060,
+        1855
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "61",
+        "semi-weighted",
+        "keyboard"
+      ],
+      "reference_answer": "The KORG Pa1000 has a naturally responsive 61-note semi-weighted keyboard, designed for musicians of all levels from beginners to demanding keyboard players.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_002",
+      "question": "What is the name of KORG's sound engine used in the Pa1000?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1508,
+        3060
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "EDS-X",
+        "Enhanced Definition Synthesis",
+        "eXpanded"
+      ],
+      "reference_answer": "The Pa1000 uses KORG's proprietary EDS-X (Enhanced Definition Synthesis-eXpanded) sound engine, which allows for fine detail to be accurately reproduced.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_003",
+      "question": "What happens to the integrated speakers when headphones are plugged into the Pa1000?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1522,
+        1531,
+        1530
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "speakers",
+        "deactivated",
+        "automatically",
+        "headphones"
+      ],
+      "reference_answer": "When connecting headphones to the PHONES connector, the integrated speakers are automatically deactivated.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_004",
+      "question": "What is the recommended headphone impedance range for the Pa1000?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1531,
+        3063,
+        3064
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "16",
+        "200",
+        "ohms",
+        "50",
+        "suggested"
+      ],
+      "reference_answer": "You can use headphones with an impedance of 16-200 Ohms, with 50 Ohms suggested.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_005",
+      "question": "How long should you keep the POWER button pressed to turn off the Pa1000?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1535,
+        3058,
+        1495
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "one second",
+        "power",
+        "standby",
+        "shutdown"
+      ],
+      "reference_answer": "Keep the POWER button pressed for about one second, then release it when the screen appears dimmed. The shutdown procedure will begin and last for a few seconds.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_006",
+      "question": "What is the DNC system in the Pa1000, and what does it allow performers to do?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1508,
+        3060
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "DNC",
+        "Defined Nuance Control",
+        "nuances",
+        "articulation"
+      ],
+      "reference_answer": "DNC stands for Defined Nuance Control. It allows the performer to accurately and expressively introduce the most subtle nuances and sound articulation, such as the growl of a saxophone, breath elements in trumpet/clarinet/harmonica, and authenticity to pizzicato and bowed sounds.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_007",
+      "question": "How do you access the Demo mode on the Pa1000?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1538,
+        1582,
+        2649
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "DEMO",
+        "buttons",
+        "together"
+      ],
+      "reference_answer": "Press the DEMO buttons together to access the Demo mode. You can then choose Songs, Sounds, or Styles demos, or let all Demo Songs play back automatically.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_008",
+      "question": "After how many minutes does the Pa1000 automatically enter standby mode?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1535,
+        2647,
+        1495
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "twenty",
+        "20",
+        "minutes",
+        "standby",
+        "automatic"
+      ],
+      "reference_answer": "Pa1000 may automatically enter standby after twenty minutes of not being used, to save power and help preserve the environment. This feature can be disabled.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_009",
+      "question": "What is the function of the Display Hold parameter on the Pa1000?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1549,
+        1557,
+        2639
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Display Hold",
+        "Select window",
+        "open",
+        "close",
+        "automatically"
+      ],
+      "reference_answer": "The Display Hold parameter controls whether Select windows stay open until you press EXIT (when on) or automatically close after you select something (when off). It can be configured in the Global settings.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_010",
+      "question": "How do you adjust the display brightness on the Pa1000?",
+      "category": "factual",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        1706,
+        2760,
+        1544
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "MENU",
+        "VALUE",
+        "brightness"
+      ],
+      "reference_answer": "Keep the MENU button pressed, and use the VALUE control to adjust the display brightness.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_011",
+      "question": "What MIDI channel is used by the Tablet MIDI Preset for SongBook Entry selection?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1660,
+        2699,
+        1662
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "channel",
+        "16",
+        "tablet",
+        "MIDI",
+        "preset"
+      ],
+      "reference_answer": "The Tablet MIDI Preset programs MIDI channel #16 for SongBook Entry selection.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_factual_012",
+      "question": "What are the two USB ports available on the KORG Pa1000 for MIDI communication?",
+      "category": "factual",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        2688,
+        2696,
+        2694
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "USB DEVICE",
+        "USB HOST",
+        "MIDI",
+        "Type-A",
+        "Type-B"
+      ],
+      "reference_answer": "The Pa1000 has a USB DEVICE port (Type-B, for connecting to a computer/tablet) and a USB HOST port (Type-A, for connecting external controllers). After installing the KORG USB-MIDI Driver, the computer sees Pa1000 KEYBOARD and Pa1000 SOUND ports.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_multi_001",
+      "question": "Describe the complete procedure for starting and stopping automatic accompaniment using Synchro Start and Synchro Stop together.",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1576,
+        2621,
+        1584
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "SYNCHRO",
+        "START",
+        "STOP",
+        "chord",
+        "automatically",
+        "keyboard"
+      ],
+      "reference_answer": "First, press the SYNCHRO > START button to light up its indicator. Then press the SYNCHRO > STOP button so both START and STOP indicators are lit. Play a chord to automatically start the accompaniment and keep the keys pressed. Lift your hands from the keyboard to automatically stop the accompaniment. To deactivate, press SYNCHRO > START and/or SYNCHRO > STOP buttons to turn both indicators off.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_multi_002",
+      "question": "Explain the full process of creating a new SongBook Entry on the Pa1000, including choosing styles, sounds, and saving.",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1681,
+        1674,
+        1761
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "SongBook",
+        "Entry",
+        "Style",
+        "Song",
+        "Keyboard Set",
+        "Pads",
+        "Write"
+      ],
+      "reference_answer": "Go to Style Play or Song Play mode. Select the Style or Song. Choose Keyboard Sounds, Effects, and Pads. Keep the SONGBOOK button pressed for about one second to create a new Entry. The Write Song dialog appears where you can edit the name. Touch OK to save. A snapshot of the current settings is saved including Keyboard and Accompaniment Sounds, Effects, Volume levels, Play/Mute status, Split status, Octave, Master Transpose, selected Style Element, Keyboard Sets, Pads, and Voice/Guitar Preset.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_multi_003",
+      "question": "How does the Auto Fill function work on the Pa1000, and what are the three Auto Fill modes?",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1581,
+        3054
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Auto Fill",
+        "Current Variation",
+        "Target Variation",
+        "Smart"
+      ],
+      "reference_answer": "The Auto Fill function automatically selects a Fill when you choose a Variation. There are three modes: (1) Current Variation - selects the Fill with the same number as the previous Variation; (2) Target Variation - selects the Fill with the same number as the target Variation; (3) Smart - tries to make transitions smoother, e.g., going from Variation 1 to 4 selects Fill 3. Configure it at Global > Mode Preferences > Style 1.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_multi_004",
+      "question": "Describe the procedure for configuring a MIDI Control channel for remotely selecting SongBook Entries.",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        1663,
+        1664,
+        2737
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Control channel",
+        "MIDI",
+        "NRPN",
+        "CC#99",
+        "CC#98",
+        "SongBook"
+      ],
+      "reference_answer": "Go to Global > MIDI > General Controls and choose a MIDI Preset. Then go to Global > MIDI > MIDI In Channel and assign the Control option to a MIDI channel (usually a higher-numbered one like #16). Go to Global > MIDI > MIDI Out Channel and assign Control to the same channel. Save to a MIDI Preset. To select entries, send NRPN CC#99 (MSB, value 2) and CC#98 (LSB, value 64) as initialization, then send CC#06 (Data Entry MSB) for thousands/hundreds and CC#38 (Data Entry LSB) for tens/units.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_multi_005",
+      "question": "Explain how to set up and use a Set List in Tile View on the Pa1000, including how songs are assigned to buttons.",
+      "category": "multi_chunk",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1669,
+        1666,
+        1668
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Set List",
+        "Tile View",
+        "SET LIST",
+        "buttons",
+        "pages",
+        "nine"
+      ],
+      "reference_answer": "Go to SongBook > Set List page (press SET LIST button). Select Tile View via Preferences in the page menu. Use the List pop-up menu to select a Set List. Songs are organized in pages of nine, each matching the SET LIST buttons. Use the page indicator to navigate pages. Press SET LIST buttons to choose songs, or touch tiles in the display. Use START/STOP or PLAY/STOP to control playback.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_multi_006",
+      "question": "How does the Amplitude Envelope (Amp EG) work in the Pa1000's Sound editor, including its four level parameters and four time parameters?",
+      "category": "multi_chunk",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        2070,
+        1746,
+        2072
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Amp EG",
+        "Start",
+        "Attack",
+        "Break",
+        "Sustain",
+        "Decay",
+        "Slope",
+        "Release"
+      ],
+      "reference_answer": "The Amp EG has four Level parameters: Start (volume at note-on), Attack (volume after attack time), Break Point (volume after decay time), and Sustain (maintained until note-off). It has four Time parameters: Attack (time from note-on to attack level), Decay (time from attack to break point), Slope (time from break point to sustain), and Release (time from note-off to zero). These can be modulated via AMS sources and velocity.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_comparison_001",
+      "question": "What is the difference between Intro 1, Intro 2, and Intro 3 (Count In) in the Pa1000's Style system?",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1577,
+        2735,
+        1584
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Intro 1",
+        "Intro 2",
+        "Intro 3",
+        "Count In",
+        "prerecorded",
+        "chord"
+      ],
+      "reference_answer": "Intro 1 plays a short sequence with a prerecorded chord sequence and melody. Intro 2 plays on the chord recognized on the keyboard. Intro 3 (Count In) is usually a one-bar Count In.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_comparison_002",
+      "question": "Compare the Tile View and List View for Set Lists on the Pa1000.",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1666,
+        1669,
+        1671
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Tile View",
+        "List View",
+        "SET LIST buttons",
+        "pages",
+        "nine"
+      ],
+      "reference_answer": "In Tile View, songs are shown as pages of tiles (nine per page) and assigned to the SET LIST buttons on the control panel, allowing button-based selection. In List View, all songs are shown in a plain list and are NOT assigned to the SET LIST buttons. You switch between views via the Preferences dialog in the page menu.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_comparison_003",
+      "question": "What is the difference between Variations and Fills in the Pa1000's Style system?",
+      "category": "comparison",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1579,
+        1578,
+        1581
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Variation",
+        "Fill",
+        "density",
+        "bridge",
+        "transition"
+      ],
+      "reference_answer": "Variations are used for verses, choruses, bridges or specials. They have growing density and loudness from Variation 1 (sparsest/quietest) to Variation 4 (densest/loudest). Fills are transitional phrases used for smoothly bridging between different song sections. Their density is similar to the same-numbered Variations (e.g., Fill 2 has similar density to Variation 2).",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_comparison_004",
+      "question": "How do insert effects (IFX) differ from master effects (MFX) in the Pa1000?",
+      "category": "comparison",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        2224,
+        1719,
+        2225
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "insert",
+        "master",
+        "IFX",
+        "MFX",
+        "serial",
+        "parallel",
+        "send"
+      ],
+      "reference_answer": "Insert effects (IFX) process individual Sounds directly in series. Master effects (MFX) are set in parallel by default, receiving signals from multiple channels via Send controls (0-127). Master effects can be chained in serial by using the FX2 to FX1 parameter, which sends MFX2 output back to MFX1 input (useful for sending delay into reverb). The Wet/Dry mix should generally not be changed for insert effects. For master effects, individual channel send levels control the amount of effect per Sound.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_table_001",
+      "question": "What are the available LFO waveforms in the Pa1000's Sound editor?",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        2847,
+        2439
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Triangle",
+        "Saw",
+        "Square",
+        "Sine",
+        "Guitar",
+        "Random",
+        "Exponential"
+      ],
+      "reference_answer": "The available LFO waveforms include: Triangle (0, 90, random phase), Sawtooth (Saw 0, Saw 180), Square, Sine, Guitar vibrato, Exponential Triangle, Exponential Saw Down, Exponential Saw Up, Step Triangle (4, 6 steps), Step Saw (4, 6 steps), and Random types (Random1 S/H with fixed intervals, Random2 S/H with random levels and intervals, Random3 S/H with alternating levels at random intervals, and Random4-6 Vector types that cause smooth changes).",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_table_002",
+      "question": "What are the SongBook Entry type icons and their meanings on the Pa1000?",
+      "category": "table",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1624,
+        3061,
+        3063
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Style-based",
+        "MIDI Song",
+        "MP3 Song",
+        "Direct"
+      ],
+      "reference_answer": "The SongBook Entry types are: Style-based Entry (selects a Style and switches to Style Play mode), MIDI Song-based Entry (selects a Song and switches to Song Play mode), MP3 Song-based Entry (selects a Song and switches to Song Play mode), and Direct Entry (surrounded by a bright frame).",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_table_003",
+      "question": "What are the different columns available in the SongBook list, and how can you sort by them?",
+      "category": "table",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1650,
+        1651,
+        1647
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Type",
+        "Name",
+        "Genre",
+        "Key",
+        "Bpm",
+        "Meter",
+        "Num",
+        "sort",
+        "Columns"
+      ],
+      "reference_answer": "The SongBook list columns include Type, Name, Genre, Key, Bpm, Meter, and Num. You can sort by touching the label on top of the list; touching the same label again switches between ascending and descending order. Due to space constraints, not all columns are visible at once. You can choose which columns to show via the Preferences dialog using the Columns menu.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_table_004",
+      "question": "What are the Amp EG Level parameters and their functions in the Pa1000 Sound editor?",
+      "category": "table",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        2070,
+        2049,
+        1746
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Start",
+        "Attack",
+        "Break",
+        "Sustain",
+        "note-on",
+        "note-off"
+      ],
+      "reference_answer": "The Amp EG Level parameters are: Start (volume level at note-on, set high for loud beginning), Attack (volume reached after attack time), Break Point (volume reached after decay time), and Sustain (volume maintained from after slope time until note-off). All Level parameters range from -99 to +99.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_negation_001",
+      "question": "Can Program Change numbers be hidden from the Sound Select window on the Pa1000?",
+      "category": "negation",
+      "difficulty": "easy",
+      "expected_chunk_ids": [
+        2640,
+        2641,
+        2642
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Program Change",
+        "Show",
+        "checkbox",
+        "Global",
+        "Interface"
+      ],
+      "reference_answer": "Yes, Program Change numbers can be shown or hidden in the Sound Select window by selecting or deselecting the Program Change > Show checkbox at Global > General Controls > Interface. However, Program Change numbers are always shown in the various Track Info areas regardless of this setting.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_negation_002",
+      "question": "Does the Pa1000 allow saving changes to Factory Voice/Guitar Presets?",
+      "category": "negation",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        2218,
+        1558,
+        1705
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Factory",
+        "cannot",
+        "User",
+        "Voice/Guitar Preset"
+      ],
+      "reference_answer": "No, changes can normally only be saved onto User Voice/Guitar Presets. They cannot be saved onto Factory Voice/Guitar Presets.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_negation_003",
+      "question": "What happens when the Style Tracks Play/Mute lock is closed on the Pa1000?",
+      "category": "negation",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        2645,
+        1674,
+        1774
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "lock",
+        "Style",
+        "Play/Mute",
+        "does not change",
+        "mute"
+      ],
+      "reference_answer": "When the Style Tracks Play/Mute lock is closed, choosing a different Style does not change the Play/Mute status of the accompaniment tracks. This allows you to, for example, keep the bass track off during a whole show to allow a live bassist to play, or mute all Acc tracks to only play with Drum and Bass tracks.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_paraphrased_001",
+      "question": "How can I make a real-sounding copy of my singing voice on the Pa1000?",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        2212
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Double",
+        "overdub",
+        "humanization",
+        "unison"
+      ],
+      "reference_answer": "Use the Double effect, which simulates a vocalist overdubbing their vocal part multiple times. Unlike simple detune or micro-shift, Double creates up to two overdubbed versions using Humanization technology with pitch and timing variations. Configure it via Style Play/Song Play > Voice Preset > Harmony/Double page, selecting a Voice Preset with Double.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_paraphrased_002",
+      "question": "How do I organize my concert song list on the Pa1000 so I can quickly switch between songs during a live show?",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1668,
+        1671,
+        1669
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Set List",
+        "SongBook",
+        "Tile View",
+        "SET LIST buttons",
+        "gig"
+      ],
+      "reference_answer": "Use the SongBook's Set List feature. Create a Set List with your concert songs. In Tile View, songs are assigned to SET LIST buttons on the control panel (nine per page). Press the SET LIST button, select your list, and navigate pages. Each song recalls its associated Style/Song, Keyboard Sets, Pads, and Voice/Guitar Preset with a single button press.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_paraphrased_003",
+      "question": "What's the best way to make the Pa1000 automatically play a transition when I switch between verse patterns?",
+      "category": "paraphrased",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1581,
+        3054,
+        1807
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "Auto Fill",
+        "Variation",
+        "Fill",
+        "transition"
+      ],
+      "reference_answer": "Use the Auto Fill function by pressing the AUTO FILL button. When enabled, pressing a VARIATION button automatically selects an appropriate Fill before transitioning. You can configure the Auto Fill mode (Current Variation, Target Variation, or Smart) at Global > Mode Preferences > Style 1.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_paraphrased_004",
+      "question": "How do I make the Pa1000's sounds respond to how hard I press the keys?",
+      "category": "paraphrased",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        2068,
+        2071,
+        2016
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "velocity",
+        "Amp Modulation",
+        "Velocity Intensity",
+        "volume"
+      ],
+      "reference_answer": "In the Sound editor, go to Sound > Amp > Modulation page and adjust the Velocity Intensity parameter (-99 to +99). With positive values, the volume increases as you play more strongly. With negative values, the volume decreases as you play more strongly. You can also program keyboard velocity and aftertouch response in the Controllers section.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_adversarial_001",
+      "question": "How many GB of sample RAM does the KORG Pa1000 come with?",
+      "category": "adversarial",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        2120,
+        2121,
+        2100
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "sample",
+        "RAM",
+        "memory"
+      ],
+      "reference_answer": "The manual describes the Pa1000 as having 'vast user memory' for sounds and samples, but does not specify the exact GB of sample RAM. The specs section would need to be consulted for specific memory figures.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_adversarial_002",
+      "question": "Can the Pa1000 connect to Bluetooth speakers for wireless audio output?",
+      "category": "adversarial",
+      "difficulty": "medium",
+      "expected_chunk_ids": [
+        1532,
+        3063,
+        2166
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "audio output",
+        "AUDIO OUT",
+        "jack",
+        "connectors"
+      ],
+      "reference_answer": "The manual does not mention Bluetooth audio capability. The Pa1000's audio outputs use wired connections: unbalanced (TS) 6.35mm / 1/4-inch jack connectors (AUDIO OUT), headphone output (PHONES connector), and integrated speakers. There is no mention of wireless audio output.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_adversarial_003",
+      "question": "What is the maximum polyphony of the Pa1000 when all effects are active?",
+      "category": "adversarial",
+      "difficulty": "hard",
+      "expected_chunk_ids": [
+        2002,
+        2023,
+        2003
+      ],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [
+        "polyphony"
+      ],
+      "reference_answer": "The introductory sections of the manual do not specify the maximum polyphony figure. This technical specification would be found in the Specs appendix section of the manual.",
+      "is_answerable": true
+    },
+    {
+      "id": "pa_unanswerable_001",
+      "question": "What is the retail price of the KORG Pa1000 in the United States?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "pa_unanswerable_002",
+      "question": "When was the KORG Pa1000 first released to the market?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "pa_unanswerable_003",
+      "question": "How does the Pa1000 compare to the Yamaha PSR-SX900 in terms of sound quality?",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "pa_unanswerable_004",
+      "question": "What third-party software is recommended for syncing the Pa1000 SongBook with a tablet?",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    },
+    {
+      "id": "pa_unanswerable_005",
+      "question": "What is the weight of the KORG Pa1000 without the music stand?",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "expected_chunk_ids": [],
+      "expected_sources": [
+        "testing.pdf"
+      ],
+      "expected_keywords": [],
+      "reference_answer": "",
+      "is_answerable": false
+    }
+  ]
+}

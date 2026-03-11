@@ -4,7 +4,7 @@
 # ─── LLM Provider ─────────────────────────────────────────────────────────
 
 [llm]
-provider = "openai"                # "openai" | "anthropic" | "ollama" | "local"
+provider = "ollama"                # "openai" | "anthropic" | "ollama" | "local"
 
 [llm.openai]
 api_key_env = "OPENAI_API_KEY"     # Read from environment variable
