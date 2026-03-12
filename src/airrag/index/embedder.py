@@ -8,6 +8,7 @@ V3: Upgraded to BAAI/bge-m3 (1024-dim, multilingual, dense+sparse).
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from typing import Protocol, runtime_checkable
 
@@ -83,6 +84,11 @@ class SentenceTransformerEmbedder:
         # Resolve query instruction for this model
         self._query_instruction = self._QUERY_INSTRUCTION_MODELS.get(model_name, "")
 
+        # Serialize GPU access — sentence-transformers model is not thread-safe.
+        # Without this, ThreadPoolExecutor in index_directory() can cause CUDA
+        # errors or OOM from concurrent encode() calls on the same GPU model.
+        self._encode_lock = threading.Lock()
+
         elapsed = time.perf_counter() - t0
         log.info(
             f"Embedder loaded: {model_name} (dim={self._dimension}, "
@@ -117,14 +123,34 @@ class SentenceTransformerEmbedder:
     def embed_texts(self, texts: list[str], batch_size: int = 32) -> np.ndarray:
         """Embed a list of texts (passages/documents). No instruction prefix.
 
-        Returns L2-normalized embeddings.
+        Returns L2-normalized embeddings. Retries with smaller batch on CUDA OOM.
         """
-        embeddings = self._model.encode(
-            texts,
-            batch_size=batch_size,
-            show_progress_bar=len(texts) > 100,
-            normalize_embeddings=True,
-        )
+        with self._encode_lock:
+            try:
+                embeddings = self._model.encode(
+                    texts,
+                    batch_size=batch_size,
+                    show_progress_bar=len(texts) > 100,
+                    normalize_embeddings=True,
+                )
+            except RuntimeError as e:
+                if "out of memory" not in str(e).lower():
+                    raise
+                import gc
+                import torch
+                gc.collect()
+                torch.cuda.empty_cache()
+                smaller_batch = max(1, batch_size // 2)
+                log.warning(
+                    f"CUDA OOM during embedding ({len(texts)} texts, batch={batch_size}). "
+                    f"Retrying with batch_size={smaller_batch}."
+                )
+                embeddings = self._model.encode(
+                    texts,
+                    batch_size=smaller_batch,
+                    show_progress_bar=len(texts) > 100,
+                    normalize_embeddings=True,
+                )
         return np.asarray(embeddings, dtype=np.float32)
 
     def embed_query(self, query: str) -> np.ndarray:
@@ -133,7 +159,8 @@ class SentenceTransformerEmbedder:
         Returns L2-normalized embedding.
         """
         text = self._query_instruction + query if self._query_instruction else query
-        emb = self._model.encode(text, normalize_embeddings=True)
+        with self._encode_lock:
+            emb = self._model.encode(text, normalize_embeddings=True)
         return np.asarray(emb, dtype=np.float32)
 
 

@@ -22,13 +22,14 @@ class HybridRetriever:
 
     def retrieve(
         self, query: str, query_embedding: np.ndarray, top_k: int | None = None,
+        collection: str | None = None,
     ) -> list[RetrievedChunk]:
         top_k = top_k or self._config.rerank_top_k
 
-        log.info(f"Retriever: query='{query[:80]}', top_k={top_k}")
+        log.info(f"Retriever: query='{query[:80]}', top_k={top_k}, collection={collection}")
 
-        bm25_ids = self._store.search_bm25(query, self._config.bm25_top_k)
-        dense_results = self._store.search_dense(query_embedding, self._config.dense_top_k)
+        bm25_ids = self._store.search_bm25(query, self._config.bm25_top_k, collection=collection)
+        dense_results = self._store.search_dense(query_embedding, self._config.dense_top_k, collection=collection)
         dense_ids = [cid for cid, _ in dense_results]
 
         log.info(f"Retriever: BM25={len(bm25_ids)} hits, Dense={len(dense_ids)} hits")
@@ -45,10 +46,10 @@ class HybridRetriever:
         chunk_map = self._store.get_chunks(top_ids)
 
         results = []
-        for rank, (doc_id, score) in enumerate(fused[:top_k]):
+        for doc_id, score in fused[:top_k]:
             if doc_id in chunk_map:
                 results.append(
-                    RetrievedChunk(chunk=chunk_map[doc_id], score=score, rank=rank)
+                    RetrievedChunk(chunk=chunk_map[doc_id], score=score, rank=len(results))
                 )
 
         if results:

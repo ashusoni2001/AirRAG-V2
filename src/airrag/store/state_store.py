@@ -195,8 +195,36 @@ class StateStore:
 
     def delete_session(self, session_id: str) -> None:
         with self._write_lock:
+            self.conn.execute("DELETE FROM turns WHERE session_id = ?", (session_id,))
             self.conn.execute("DELETE FROM sessions WHERE session_id = ?", (session_id,))
             self.conn.commit()
+
+    def cleanup_old_sessions(self, max_age_days: int = 30) -> int:
+        """Delete sessions older than max_age_days. Returns count of deleted sessions."""
+        from datetime import datetime, timedelta, timezone
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=max_age_days)).isoformat()
+
+        with self._write_lock:
+            # Find old sessions
+            rows = self.conn.execute(
+                "SELECT session_id FROM sessions WHERE updated_at < ?", (cutoff,)
+            ).fetchall()
+
+            if not rows:
+                return 0
+
+            session_ids = [r[0] for r in rows]
+            placeholders = ",".join("?" * len(session_ids))
+
+            # Delete turns first (FK-like cleanup), then sessions
+            self.conn.execute(
+                f"DELETE FROM turns WHERE session_id IN ({placeholders})", session_ids
+            )
+            self.conn.execute(
+                f"DELETE FROM sessions WHERE session_id IN ({placeholders})", session_ids
+            )
+            self.conn.commit()
+            return len(session_ids)
 
     # ── Turns ──────────────────────────────────────────────────────────────
 

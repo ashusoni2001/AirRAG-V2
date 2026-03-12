@@ -10,6 +10,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+import numpy as np
+
 from airrag.types import RetrievedChunk
 
 if TYPE_CHECKING:
@@ -42,15 +44,16 @@ class CrossEncoderReranker:
         pairs = [(query, rc.chunk.text) for rc in chunks]
 
         # Score in batches to avoid VRAM spikes with many chunks
-        if len(pairs) <= batch_size:
-            scores = self._model.predict(pairs)
-        else:
-            import numpy as np
-            all_scores = []
-            for i in range(0, len(pairs), batch_size):
-                batch = pairs[i:i + batch_size]
-                all_scores.extend(self._model.predict(batch))
-            scores = np.array(all_scores)
+        try:
+            raw_scores = self._predict_with_oom_retry(pairs, batch_size)
+        except Exception as e:
+            log.error(f"Reranker scoring failed: {e}. Returning chunks unranked.")
+            return chunks[:top_k]
+
+        # Sigmoid normalization: map raw logits to [0, 1] probabilities.
+        # bge-reranker-v2-m3 outputs raw logits — without this, score-based
+        # filtering (min_relevance_score) is meaningless.
+        scores = 1.0 / (1.0 + np.exp(-np.asarray(raw_scores, dtype=np.float64)))
 
         # Pair scores with original chunks and sort descending
         scored = sorted(
@@ -61,6 +64,31 @@ class CrossEncoderReranker:
             RetrievedChunk(chunk=rc.chunk, score=float(score), rank=rank)
             for rank, (score, rc) in enumerate(scored[:top_k])
         ]
+
+    def _predict_with_oom_retry(self, pairs: list[tuple], batch_size: int) -> np.ndarray:
+        """Run prediction with CUDA OOM retry (halve batch size and retry once)."""
+        try:
+            return self._predict_batched(pairs, batch_size)
+        except RuntimeError as e:
+            if "out of memory" not in str(e).lower():
+                raise
+            log.warning(f"CUDA OOM during reranking ({len(pairs)} pairs, batch={batch_size}). "
+                        f"Clearing cache and retrying with batch_size={batch_size // 2}.")
+            import gc
+            import torch
+            gc.collect()
+            torch.cuda.empty_cache()
+            return self._predict_batched(pairs, max(1, batch_size // 2))
+
+    def _predict_batched(self, pairs: list[tuple], batch_size: int) -> np.ndarray:
+        """Score pairs in batches."""
+        if len(pairs) <= batch_size:
+            return np.asarray(self._model.predict(pairs))
+        all_scores = []
+        for i in range(0, len(pairs), batch_size):
+            batch = pairs[i:i + batch_size]
+            all_scores.extend(self._model.predict(batch))
+        return np.array(all_scores)
 
 
 class FlashRankReranker:
@@ -82,11 +110,13 @@ class FlashRankReranker:
         reranked = self._ranker.rerank(RerankRequest(query=query, passages=passages))
 
         chunk_map = {rc.chunk.id: rc.chunk for rc in chunks}
-        return [
-            RetrievedChunk(chunk=chunk_map[r["id"]], score=r["score"], rank=rank)
-            for rank, r in enumerate(reranked[:top_k])
-            if r["id"] in chunk_map
-        ]
+        results = []
+        for r in reranked[:top_k]:
+            if r["id"] in chunk_map:
+                results.append(
+                    RetrievedChunk(chunk=chunk_map[r["id"]], score=r["score"], rank=len(results))
+                )
+        return results
 
 
 class NoOpReranker:

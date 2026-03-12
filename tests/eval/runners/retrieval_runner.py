@@ -77,12 +77,17 @@ class RetrievalRunner:
         reranker: Any = None,  # BaseReranker | None
         k_values: list[int] | None = None,
         bypass_cache: bool = True,
+        rerank_top_k: int | None = None,
     ):
         self._retriever = retriever
         self._embedder = embedder
         self._reranker = reranker
         self._k_values = k_values or [1, 3, 5, 10]
         self._bypass_cache = bypass_cache
+        # How many candidates to pull from RRF before reranking.
+        # Mirrors production pipeline: retrieve rerank_top_k, rerank to max(k_values).
+        # Falls back to retriever's config if not specified.
+        self._rerank_top_k = rerank_top_k
 
     def run(
         self,
@@ -223,17 +228,20 @@ class RetrievalRunner:
         # Embed the query
         query_embedding = self._embedder.embed_query(question.question)
 
-        # Retrieve
+        # Retrieve — use rerank_top_k candidates (matching production pipeline),
+        # then rerank down to max(k_values) for metric computation.
+        max_k = max(self._k_values) if self._k_values else 10
+        retrieve_top_k = self._rerank_top_k or max_k
         results = self._retriever.retrieve(
             question.question,
             query_embedding,
-            top_k=max(self._k_values) if self._k_values else 10,
+            top_k=retrieve_top_k,
         )
 
         # Optionally rerank
         if self._reranker is not None:
             results = self._reranker.rerank(
-                question.question, results, top_k=max(self._k_values),
+                question.question, results, top_k=max_k,
             )
 
         latency_ms = (time.perf_counter() - start) * 1000

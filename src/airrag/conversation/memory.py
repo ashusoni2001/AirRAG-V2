@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import threading
 from dataclasses import dataclass
 
 import numpy as np
@@ -66,6 +67,7 @@ class MemoryManager:
         self._embedder = embedder
         self._llm = llm
         self._turns_since_extraction: dict[str, int] = {}  # session_id -> count
+        self._extraction_lock = threading.Lock()
 
     # ── Retrieval ──────────────────────────────────────────────────────────
 
@@ -118,15 +120,14 @@ class MemoryManager:
         if not self._llm:
             return []
 
-        # Track turns since last extraction
-        count = self._turns_since_extraction.get(session_id, 0) + 1
-        self._turns_since_extraction[session_id] = count
-
-        if count < self._config.extract_every_n_turns:
-            return []
-
-        # Reset counter
-        self._turns_since_extraction[session_id] = 0
+        # Track turns since last extraction (lock protects shared counter)
+        with self._extraction_lock:
+            count = self._turns_since_extraction.get(session_id, 0) + 1
+            if count < self._config.extract_every_n_turns:
+                self._turns_since_extraction[session_id] = count
+                return []
+            # Reset counter — we've reached the threshold
+            self._turns_since_extraction[session_id] = 0
 
         # Get recent turns for extraction
         turns = self._store.get_recent_turns(session_id, max_turns=6)

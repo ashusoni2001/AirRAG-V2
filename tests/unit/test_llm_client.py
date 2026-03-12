@@ -50,7 +50,7 @@ class TestLLMClientInit:
         config = AirRAGConfig.default()
         config.llm.provider = "ollama"
         client = LLMClient(config)
-        assert client.model_id == "qwen3.5:4b"
+        assert client.model_id == "llama3.2:1b"
 
     def test_model_id_unknown_provider(self):
         config = AirRAGConfig.default()

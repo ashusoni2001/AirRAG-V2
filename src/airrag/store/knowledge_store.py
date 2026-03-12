@@ -23,6 +23,38 @@ from airrag.types import Chunk, Document
 log = logging.getLogger(__name__)
 
 
+def _safe_int(value: Any, name: str = "value") -> int:
+    """Validate and cast a value to int for use in LanceDB filter expressions.
+
+    Prevents injection via non-integer values in f-string filters like
+    ``f"doc_id = {doc_id}"``.
+    """
+    try:
+        return int(value)
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"Expected integer for {name}, got {type(value).__name__}: {value!r}") from e
+
+
+def _safe_collection_filter(collection: str) -> str:
+    """Build a safe LanceDB WHERE clause for collection filtering.
+
+    Validates that the collection name contains only safe characters
+    (alphanumeric, underscore, hyphen, dot, space) to prevent filter injection.
+    Returns the full filter expression: ``collection = 'name'``
+    """
+    if not collection or not isinstance(collection, str):
+        raise ValueError(f"Invalid collection name: {collection!r}")
+    # Allow only safe characters in collection names
+    if not re.match(r"^[\w\s.\-]+$", collection):
+        raise ValueError(
+            f"Collection name contains unsafe characters: {collection!r}. "
+            f"Only alphanumeric, underscore, hyphen, dot, and space are allowed."
+        )
+    # Escape single quotes as a secondary safeguard
+    escaped = collection.replace("'", "''")
+    return f"collection = '{escaped}'"
+
+
 class KnowledgeStore:
     """Hybrid store: SQLite for documents/cache, LanceDB for chunks + vectors."""
 
@@ -204,7 +236,7 @@ class KnowledgeStore:
             for (doc_id,) in doc_rows:
                 if self._chunks_table is not None:
                     try:
-                        self._chunks_table.delete(f"doc_id = {doc_id}")
+                        self._chunks_table.delete(f"doc_id = {_safe_int(doc_id, 'doc_id')}")
                     except Exception as e:
                         log.warning(f"Failed to delete LanceDB chunks for doc {doc_id}: {e}")
             self.conn.execute("DELETE FROM documents WHERE collection = ?", (collection,))
@@ -216,7 +248,7 @@ class KnowledgeStore:
             # Delete chunks from LanceDB
             if self._chunks_table is not None:
                 try:
-                    self._chunks_table.delete(f"doc_id = {doc_id}")
+                    self._chunks_table.delete(f"doc_id = {_safe_int(doc_id, 'doc_id')}")
                 except Exception as e:
                     log.warning(f"Failed to delete LanceDB chunks for doc {doc_id}: {e}")
             # Delete from SQLite
@@ -306,7 +338,7 @@ class KnowledgeStore:
         try:
             results = (
                 self._chunks_table.search()
-                .where(f"chunk_id = {chunk_id}")
+                .where(f"chunk_id = {_safe_int(chunk_id, 'chunk_id')}")
                 .select(["chunk_id", "text", "source", "char_offset", "page_number", "chapter", "chunk_type"])
                 .limit(1)
                 .to_list()
@@ -326,7 +358,7 @@ class KnowledgeStore:
         if not chunk_ids or self._chunks_table is None:
             return {}
         # Build filter for multiple IDs
-        id_filter = " OR ".join(f"chunk_id = {cid}" for cid in chunk_ids)
+        id_filter = " OR ".join(f"chunk_id = {_safe_int(cid, 'chunk_id')}" for cid in chunk_ids)
         try:
             results = (
                 self._chunks_table.search()
@@ -360,9 +392,11 @@ class KnowledgeStore:
         if self._chunks_table is None:
             return 0
         try:
+            safe_doc_id = _safe_int(doc_id, "doc_id")
+            doc_filter = f"doc_id = {safe_doc_id}"
             results = (
                 self._chunks_table.search()
-                .where(f"doc_id = {int(doc_id)}")
+                .where(doc_filter)
                 .select(["chunk_id"])
                 .limit(1)
                 .to_list()
@@ -373,7 +407,7 @@ class KnowledgeStore:
             # Full count — search with high limit
             all_results = (
                 self._chunks_table.search()
-                .where(f"doc_id = {int(doc_id)}")
+                .where(doc_filter)
                 .select(["chunk_id"])
                 .limit(100000)
                 .to_list()
@@ -399,7 +433,7 @@ class KnowledgeStore:
                 .metric("cosine")
             )
             if collection:
-                q = q.where(f"collection = '{collection.replace(chr(39), chr(39)*2)}'")
+                q = q.where(_safe_collection_filter(collection))
             results = (
                 q.limit(top_k)
                 .select(["chunk_id"])
@@ -426,7 +460,7 @@ class KnowledgeStore:
                 .search(safe_q, query_type="fts")
             )
             if collection:
-                q = q.where(f"collection = '{collection.replace(chr(39), chr(39)*2)}'")
+                q = q.where(_safe_collection_filter(collection))
             results = (
                 q.limit(top_k)
                 .select(["chunk_id"])
@@ -517,10 +551,13 @@ class KnowledgeStore:
                 DROP TABLE IF EXISTS documents;
             """)
             self._create_sqlite_tables()
-            # Recreate LanceDB table
-            existing = self._lance_db.list_tables() if hasattr(self._lance_db, 'list_tables') else self._lance_db.table_names()
-            if self._lance_db and "chunks" in existing:
-                self._lance_db.drop_table("chunks")
+            # Recreate LanceDB table — normalize list_tables() result
+            # (returns object with .tables attr in some versions, plain list in others)
+            if self._lance_db:
+                raw = self._lance_db.list_tables() if hasattr(self._lance_db, 'list_tables') else self._lance_db.table_names()
+                existing = raw.tables if hasattr(raw, 'tables') else list(raw)
+                if "chunks" in existing:
+                    self._lance_db.drop_table("chunks")
             self._chunks_table = None
             self._pending_chunks.clear()
             self._init_lance_table()

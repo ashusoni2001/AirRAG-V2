@@ -126,13 +126,15 @@ class ConversationEngine:
             if memories:
                 log.info(f"Injecting {len(memories)} memories into context")
 
-        # Load recent history
+        # Load recent history (fetch one extra so we can drop the turn we just added)
         history = self._state_store.get_recent_turns(
             session_id, max_turns=self._config.conversation.max_history_turns
         )
-        # Exclude the turn we just added (it's the current user message)
-        if history:
-            history = [t for t in history if not (t.role == "user" and t.content == user_message and t == history[-1])]
+        # Exclude the turn we just added at line 121 — it's always the last
+        # chronological entry. We'll re-add it via build_context as the current
+        # user message, so keeping it here would duplicate it.
+        if history and history[-1].role == "user" and history[-1].content == user_message:
+            history = history[:-1]
 
         # Build context
         messages = build_context(
@@ -256,8 +258,9 @@ class ConversationEngine:
         history = self._state_store.get_recent_turns(
             session_id, max_turns=self._config.conversation.max_history_turns
         )
-        if history:
-            history = [t for t in history if not (t.role == "user" and t.content == user_message and t == history[-1])]
+        # Exclude the turn we just added — same logic as run_turn
+        if history and history[-1].role == "user" and history[-1].content == user_message:
+            history = history[:-1]
 
         messages = build_context(
             config=self._config.conversation,
@@ -276,32 +279,39 @@ class ConversationEngine:
         response = None
 
         for iteration in range(max_iterations):
-            # First: non-streaming call to check for tool use
-            response = await self._llm.chat(messages, tools=tool_defs)
+            if tool_defs:
+                # Non-streaming call to check for tool use
+                response = await self._llm.chat(messages, tools=tool_defs)
 
-            if response.tool_calls:
-                yield TurnEvent(type=EventType.TOOL_CALL, data=[
-                    {"name": tc.name, "arguments": tc.arguments} for tc in response.tool_calls
-                ])
+                if response.tool_calls:
+                    yield TurnEvent(type=EventType.TOOL_CALL, data=[
+                        {"name": tc.name, "arguments": tc.arguments} for tc in response.tool_calls
+                    ])
 
-                messages.append(Message(
-                    role=Role.ASSISTANT,
-                    content=response.content,
-                    tool_calls=response.tool_calls,
-                ))
-
-                for tc in response.tool_calls:
-                    result = await self._execute_tool(tc)
-                    yield TurnEvent(type=EventType.TOOL_RESULT, data={
-                        "tool": tc.name, "result": result[:500]
-                    })
                     messages.append(Message(
-                        role=Role.TOOL,
-                        content=result,
-                        tool_call_id=tc.id,
+                        role=Role.ASSISTANT,
+                        content=response.content,
+                        tool_calls=response.tool_calls,
                     ))
+
+                    for tc in response.tool_calls:
+                        result = await self._execute_tool(tc)
+                        yield TurnEvent(type=EventType.TOOL_RESULT, data={
+                            "tool": tc.name, "result": result[:500]
+                        })
+                        messages.append(Message(
+                            role=Role.TOOL,
+                            content=result,
+                            tool_call_id=tc.id,
+                        ))
+                    continue
+
+                # No tool calls — use the response we already have
+                final_response = response.content or ""
+                yield TurnEvent(type=EventType.RESPONSE, data=final_response)
+                break
             else:
-                # Stream final response
+                # No tools defined — stream directly (no probe call needed)
                 collected = []
                 async for token in self._llm.chat_stream(messages):
                     collected.append(token)

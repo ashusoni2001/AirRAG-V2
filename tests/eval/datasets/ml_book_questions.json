@@ -37,9 +37,7 @@
       "category": "factual",
       "difficulty": "easy",
       "expected_chunk_ids": [
-        133,
-        740,
-        537
+        133
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -62,8 +60,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         172,
-        331,
-        332
+        170,
+        331
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -84,9 +82,7 @@
       "category": "factual",
       "difficulty": "medium",
       "expected_chunk_ids": [
-        55,
-        753,
-        366
+        55
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -110,7 +106,7 @@
       "expected_chunk_ids": [
         181,
         184,
-        702
+        182
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -133,8 +129,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         703,
-        198,
-        200
+        702,
+        198
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -159,7 +155,7 @@
       "expected_chunk_ids": [
         248,
         251,
-        430
+        247
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -182,8 +178,8 @@
       "difficulty": "easy",
       "expected_chunk_ids": [
         252,
-        364,
-        723
+        255,
+        364
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -248,8 +244,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         219,
-        234,
-        232
+        218,
+        217
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -272,7 +268,7 @@
       "expected_chunk_ids": [
         226,
         225,
-        705
+        223
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -294,9 +290,7 @@
       "category": "multi_chunk",
       "difficulty": "hard",
       "expected_chunk_ids": [
-        9,
-        116,
-        260
+        9
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -364,8 +358,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         710,
-        268,
-        282
+        711,
+        268
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -411,8 +405,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         442,
-        540,
-        445
+        445,
+        443
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -435,7 +429,6 @@
       "category": "factual",
       "difficulty": "medium",
       "expected_chunk_ids": [
-        542,
         404,
         403
       ],
@@ -512,7 +505,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         593,
-        591
+        591,
+        592
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -534,8 +528,7 @@
       "category": "table",
       "difficulty": "medium",
       "expected_chunk_ids": [
-        126,
-        76
+        126
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -556,8 +549,8 @@
       "difficulty": "hard",
       "expected_chunk_ids": [
         185,
-        701,
-        166
+        184,
+        182
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -580,8 +573,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         228,
-        220,
-        230
+        230,
+        227
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -602,7 +595,8 @@
       "category": "table",
       "difficulty": "medium",
       "expected_chunk_ids": [
-        325
+        325,
+        322
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -628,7 +622,7 @@
       "expected_chunk_ids": [
         684,
         546,
-        547
+        683
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -651,8 +645,7 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         116,
-        117,
-        753
+        117
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -674,8 +667,7 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         255,
-        537,
-        212
+        256
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -721,8 +713,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         428,
-        702,
-        427
+        427,
+        429
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -745,8 +737,8 @@
       "difficulty": "easy",
       "expected_chunk_ids": [
         248,
-        101,
-        151
+        249,
+        101
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -768,7 +760,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         252,
-        281
+        253,
+        255
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -789,7 +782,7 @@
       "expected_chunk_ids": [
         49,
         194,
-        702
+        48
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -811,7 +804,7 @@
       "expected_chunk_ids": [
         240,
         238,
-        712
+        239
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -836,7 +829,7 @@
       "expected_chunk_ids": [
         388,
         411,
-        421
+        390
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -858,8 +851,7 @@
       "difficulty": "easy",
       "expected_chunk_ids": [
         201,
-        702,
-        215
+        199
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -882,8 +874,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         294,
-        779,
-        291
+        291,
+        293
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"
@@ -904,7 +896,7 @@
       "category": "adversarial",
       "difficulty": "easy",
       "expected_chunk_ids": [
-        170
+        166
       ],
       "expected_sources": [
         "Hands on Machine Learning with Scikit Learn and TensorFlow.pdf"

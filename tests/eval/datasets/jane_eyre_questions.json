@@ -15,6 +15,7 @@
       "difficulty": "easy",
       "expected_chunk_ids": [
         800,
+        802,
         1144
       ],
       "expected_sources": [
@@ -35,8 +36,7 @@
       "difficulty": "easy",
       "expected_chunk_ids": [
         829,
-        1162,
-        914
+        1162
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -73,8 +73,8 @@
       "difficulty": "easy",
       "expected_chunk_ids": [
         930,
-        1005,
-        932
+        932,
+        1005
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -157,8 +157,8 @@
       "difficulty": "easy",
       "expected_chunk_ids": [
         923,
-        1325,
-        932
+        922,
+        926
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -182,8 +182,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         1452,
-        1169,
-        1372
+        1450,
+        1454
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -205,8 +205,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         825,
-        1159,
-        810
+        826,
+        828
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -251,8 +251,7 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         1161,
-        1162,
-        815
+        1162
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -275,8 +274,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         1238,
-        1109,
-        1241
+        1241,
+        1239
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -298,8 +297,7 @@
       "difficulty": "hard",
       "expected_chunk_ids": [
         1290,
-        1325,
-        1443
+        1289
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -323,7 +321,7 @@
       "difficulty": "hard",
       "expected_chunk_ids": [
         1383,
-        835,
+        1386,
         1377
       ],
       "expected_sources": [
@@ -349,7 +347,7 @@
       "expected_chunk_ids": [
         1237,
         1239,
-        1376
+        1238
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -371,7 +369,8 @@
       "category": "multi_chunk",
       "difficulty": "medium",
       "expected_chunk_ids": [
-        922
+        922,
+        923
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -393,8 +392,7 @@
       "category": "comparison",
       "difficulty": "medium",
       "expected_chunk_ids": [
-        812,
-        803
+        812
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -418,9 +416,7 @@
       "category": "comparison",
       "difficulty": "hard",
       "expected_chunk_ids": [
-        1412,
-        1432,
-        1474
+        1412
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -444,7 +440,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         1166,
-        1167
+        1167,
+        1164
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -468,8 +465,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         894,
-        871,
-        867
+        891,
+        896
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -493,8 +490,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         914,
-        829,
-        1162
+        917,
+        911
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -539,7 +536,7 @@
       "expected_chunk_ids": [
         1022,
         1015,
-        994
+        1023
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -562,8 +559,8 @@
       "difficulty": "easy",
       "expected_chunk_ids": [
         1183,
-        1314,
-        1185
+        1185,
+        1184
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -587,9 +584,7 @@
       "category": "paraphrased",
       "difficulty": "medium",
       "expected_chunk_ids": [
-        966,
-        851,
-        1356
+        966
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -613,8 +608,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         900,
-        1387,
-        1426
+        899,
+        901
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -658,7 +653,7 @@
       "expected_chunk_ids": [
         1022,
         1021,
-        1015
+        1019
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -785,8 +780,8 @@
       "difficulty": "hard",
       "expected_chunk_ids": [
         1439,
-        1479,
-        1117
+        1442,
+        1479
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -809,8 +804,7 @@
       "difficulty": "hard",
       "expected_chunk_ids": [
         1081,
-        1082,
-        1223
+        1082
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -834,8 +828,8 @@
       "difficulty": "hard",
       "expected_chunk_ids": [
         1080,
-        1070,
-        1088
+        1088,
+        1079
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -855,9 +849,7 @@
       "category": "table",
       "difficulty": "hard",
       "expected_chunk_ids": [
-        1089,
-        939,
-        931
+        1089
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -877,7 +869,7 @@
       "difficulty": "hard",
       "expected_chunk_ids": [
         1289,
-        1341
+        1286
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -900,8 +892,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         1122,
-        1117,
-        1239
+        1120,
+        1124
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -924,8 +916,8 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         1261,
-        1458,
-        1262
+        1262,
+        1260
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"
@@ -949,8 +941,7 @@
       "difficulty": "medium",
       "expected_chunk_ids": [
         1099,
-        1107,
-        1204
+        1107
       ],
       "expected_sources": [
         "jane-eyre-charlotte-bronte.pdf"

@@ -35,6 +35,7 @@ class Indexer:
         self, path: Path,
         parser_backend: str | None = None,
         parser_quality: str | None = None,
+        rebuild_fts: bool = True,
     ) -> Document:
         """Full pipeline: parse -> chunk -> embed -> store.
 
@@ -166,8 +167,9 @@ class Indexer:
 
         self._store.update_document_chunks(doc_id, len(chunks))
 
-        # Rebuild FTS index so BM25 search works
-        self._store.create_fts_index()
+        # Rebuild FTS index so BM25 search works (skip if caller will do it)
+        if rebuild_fts:
+            self._store.create_fts_index()
 
         total_time = time.perf_counter() - t_start
 
@@ -203,18 +205,23 @@ class Indexer:
             return []
 
         if len(files) == 1 or max_workers <= 1:
-            return [self.index_document(f) for f in files]
+            docs = [self.index_document(f, rebuild_fts=False) for f in files]
+        else:
+            # Parallel indexing for multiple files
+            docs = []
+            with ThreadPoolExecutor(max_workers=max_workers) as pool:
+                futures = {pool.submit(self.index_document, f, rebuild_fts=False): f for f in files}
+                for future in as_completed(futures):
+                    try:
+                        doc = future.result()
+                        docs.append(doc)
+                    except Exception as e:
+                        log.error(f"Failed to index {futures[future].name}: {e}")
 
-        # Parallel indexing for multiple files
-        docs = []
-        with ThreadPoolExecutor(max_workers=max_workers) as pool:
-            futures = {pool.submit(self.index_document, f): f for f in files}
-            for future in as_completed(futures):
-                try:
-                    doc = future.result()
-                    docs.append(doc)
-                except Exception as e:
-                    log.error(f"Failed to index {futures[future].name}: {e}")
+        # Rebuild FTS once after all documents are indexed
+        if docs:
+            self._store.create_fts_index()
+            log.info(f"Rebuilt FTS index after indexing {len(docs)} documents")
 
         return docs
 

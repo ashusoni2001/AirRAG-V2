@@ -16,6 +16,7 @@ from airrag.retrieve.citations import CitationSet
 from airrag.retrieve.query_expander import KeywordQueryExpander
 from airrag.retrieve.reranker import create_reranker
 from airrag.retrieve.retriever import HybridRetriever
+from airrag.retrieve.semantic_expander import SemanticQueryExpander
 from airrag.store.knowledge_store import KnowledgeStore
 
 log = logging.getLogger(__name__)
@@ -29,6 +30,7 @@ class RAGSearchPipeline:
         config: AirRAGConfig,
         store: KnowledgeStore,
         embedder: Embedder,
+        llm: "LLMClient | None" = None,
     ):
         self._config = config
         self._store = store
@@ -37,15 +39,41 @@ class RAGSearchPipeline:
         self._expander = KeywordQueryExpander() if config.query_expansion.enabled else None
         self._reranker = create_reranker(config.reranker)
 
-    def search(self, query: str, top_k: int = 5) -> str:
-        """Run the full RAG retrieval pipeline. Returns formatted results with citations."""
-        log.info(f"RAG search: query='{query[:80]}', top_k={top_k}")
+        # Semantic expansion (LLM-based) — only when mode is "semantic" or "both"
+        self._semantic_expander: SemanticQueryExpander | None = None
+        expansion_mode = config.query_expansion.mode
+        if config.query_expansion.enabled and expansion_mode in ("semantic", "both") and llm:
+            self._semantic_expander = SemanticQueryExpander(
+                llm, num_rewrites=config.query_expansion.max_variants,
+            )
+            log.info(f"Semantic query expansion enabled (mode={expansion_mode})")
 
-        # 1. Query expansion
+    def search(self, query: str, top_k: int = 5, collection: str | None = None) -> str:
+        """Run the full RAG retrieval pipeline. Returns formatted results with citations."""
+        log.info(f"RAG search: query='{query[:80]}', top_k={top_k}, collection={collection}")
+
+        # 1. Query expansion (keyword + optional semantic)
         variants = [query]
         if self._expander:
             variants = self._expander.expand(query)
-            log.debug(f"Query expanded to {len(variants)} variants")
+            log.debug(f"Keyword expansion: {len(variants)} variants")
+
+        # Semantic expansion (async LLM call from sync context)
+        if self._semantic_expander:
+            try:
+                semantic_variants = asyncio.run(self._semantic_expander.expand(query))
+                # Merge: add semantic rewrites that aren't duplicates
+                existing = {v.lower().strip() for v in variants}
+                for sv in semantic_variants[1:]:  # skip first (original query)
+                    if sv.lower().strip() not in existing:
+                        variants.append(sv)
+                        existing.add(sv.lower().strip())
+                log.debug(f"After semantic expansion: {len(variants)} total variants")
+            except RuntimeError:
+                # asyncio.run() fails if already in an event loop — use nest_asyncio or skip
+                log.debug("Semantic expansion skipped (already in event loop)")
+            except Exception as e:
+                log.warning(f"Semantic expansion failed: {e}")
 
         # 2–3. Multi-query retrieval with per-variant embeddings + RRF fusion
         all_results = []
@@ -53,6 +81,7 @@ class RAGSearchPipeline:
             variant_embedding = self._embedder.embed_query(variant)
             results = self._retriever.retrieve(
                 variant, variant_embedding, top_k=self._config.retriever.rerank_top_k,
+                collection=collection,
             )
             all_results.extend(results)
 
@@ -101,8 +130,10 @@ def create_rag_search_tool(
     if pipeline is None:
         pipeline = RAGSearchPipeline(config, store, embedder)
 
-    async def handler(query: str, top_k: int = 5, **kwargs) -> str:
-        return await asyncio.to_thread(pipeline.search, query, top_k)
+    async def handler(
+        query: str, top_k: int = 5, collection: str | None = None, **kwargs,
+    ) -> str:
+        return await asyncio.to_thread(pipeline.search, query, top_k, collection)
 
     return ToolDef(
         name="rag_search",
@@ -123,6 +154,10 @@ def create_rag_search_tool(
                     "type": "integer",
                     "description": "Number of results to return (default: 5)",
                     "default": 5,
+                },
+                "collection": {
+                    "type": "string",
+                    "description": "Optional document collection to search within.",
                 },
             },
             "required": ["query"],

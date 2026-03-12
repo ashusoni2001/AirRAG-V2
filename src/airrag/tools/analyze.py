@@ -35,7 +35,7 @@ def create_analyze_tool(
         **kwargs,
     ) -> str:
         # Retrieve relevant data (more chunks for analysis)
-        results = await asyncio.to_thread(pipeline.search, query, 10)
+        results = await asyncio.to_thread(pipeline.search, query, 10, collection)
 
         if "No relevant information" in results:
             return results

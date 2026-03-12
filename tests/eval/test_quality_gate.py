@@ -109,6 +109,7 @@ def eval_result(eval_dataset, pipeline_components):
         embedder=pipeline_components["embedder"],
         reranker=pipeline_components["reranker"],
         k_values=[1, 3, 5, 10],
+        rerank_top_k=pipeline_components["config"].retriever.rerank_top_k,
     )
 
     return runner.run(eval_dataset, answerable_only=True)

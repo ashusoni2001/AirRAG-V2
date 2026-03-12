@@ -141,6 +141,49 @@ class LLMClient:
         if not self._initialized:
             raise RuntimeError("LLMClient not initialized. Call initialize() first.")
 
+        max_retries = 3
+        base_delay = 1.0  # seconds
+
+        for attempt in range(max_retries):
+            try:
+                coro = self._dispatch_chat(messages, tools, temperature, max_tokens)
+                timeout = self._llm_config.timeout
+                if timeout and timeout > 0:
+                    return await asyncio.wait_for(coro, timeout=timeout)
+                return await coro
+            except asyncio.TimeoutError:
+                if attempt == max_retries - 1:
+                    raise TimeoutError(
+                        f"LLM call timed out after {timeout}s "
+                        f"(provider={self._provider}, attempt {attempt + 1}/{max_retries})"
+                    )
+                log.warning(f"LLM timeout (attempt {attempt + 1}/{max_retries}), retrying...")
+            except (ConnectionError, OSError) as e:
+                if attempt == max_retries - 1:
+                    raise
+                log.warning(f"LLM connection error ({e}), retrying ({attempt + 1}/{max_retries})...")
+            except Exception as e:
+                # Retry on rate limit (HTTP 429) or server error (5xx)
+                err_str = str(e).lower()
+                is_retryable = (
+                    "429" in err_str or "rate" in err_str
+                    or "500" in err_str or "502" in err_str
+                    or "503" in err_str or "504" in err_str
+                    or "overloaded" in err_str
+                )
+                if not is_retryable or attempt == max_retries - 1:
+                    raise
+                log.warning(f"LLM retryable error ({e}), retrying ({attempt + 1}/{max_retries})...")
+
+            delay = base_delay * (2 ** attempt)
+            await asyncio.sleep(delay)
+
+        # Should not reach here, but just in case
+        raise RuntimeError("LLM chat failed after all retries")
+
+    async def _dispatch_chat(
+        self, messages, tools, temperature, max_tokens,
+    ) -> LLMResponse:
         if self._provider == "openai":
             return await self._chat_openai(messages, tools, temperature, max_tokens)
         elif self._provider == "anthropic":
@@ -274,37 +317,7 @@ class LLMClient:
     ) -> LLMResponse:
         cfg = self._llm_config.anthropic
 
-        # Anthropic requires system prompt separate from messages
-        system_text = ""
-        chat_messages = []
-        for m in messages:
-            if m.role == Role.SYSTEM:
-                system_text += m.content + "\n"
-            elif m.role == Role.TOOL:
-                chat_messages.append({
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "tool_result",
-                            "tool_use_id": m.tool_call_id,
-                            "content": m.content,
-                        }
-                    ],
-                })
-            elif m.role == Role.ASSISTANT and m.tool_calls:
-                content_blocks = []
-                if m.content:
-                    content_blocks.append({"type": "text", "text": m.content})
-                for tc in m.tool_calls:
-                    content_blocks.append({
-                        "type": "tool_use",
-                        "id": tc.id,
-                        "name": tc.name,
-                        "input": tc.arguments,
-                    })
-                chat_messages.append({"role": "assistant", "content": content_blocks})
-            else:
-                chat_messages.append({"role": m.role.value, "content": m.content})
+        system_text, chat_messages = self._format_anthropic_messages(messages)
 
         kwargs: dict = {
             "model": cfg.model,
@@ -353,16 +366,52 @@ class LLMClient:
             completion_tokens=response.usage.output_tokens,
         )
 
-    async def _stream_anthropic(self, messages, tools, temperature, max_tokens):
-        cfg = self._llm_config.anthropic
+    @staticmethod
+    def _format_anthropic_messages(messages: list[Message]) -> tuple[str, list[dict]]:
+        """Convert Message list to Anthropic's format (system text + chat messages).
 
+        Handles all role types correctly:
+        - SYSTEM → extracted to separate system text
+        - TOOL → formatted as tool_result content blocks
+        - ASSISTANT with tool_calls → formatted as tool_use content blocks
+        - USER/ASSISTANT (plain) → standard role/content dicts
+        """
         system_text = ""
         chat_messages = []
         for m in messages:
             if m.role == Role.SYSTEM:
                 system_text += m.content + "\n"
+            elif m.role == Role.TOOL:
+                chat_messages.append({
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": m.tool_call_id,
+                            "content": m.content,
+                        }
+                    ],
+                })
+            elif m.role == Role.ASSISTANT and m.tool_calls:
+                content_blocks = []
+                if m.content:
+                    content_blocks.append({"type": "text", "text": m.content})
+                for tc in m.tool_calls:
+                    content_blocks.append({
+                        "type": "tool_use",
+                        "id": tc.id,
+                        "name": tc.name,
+                        "input": tc.arguments,
+                    })
+                chat_messages.append({"role": "assistant", "content": content_blocks})
             else:
                 chat_messages.append({"role": m.role.value, "content": m.content})
+        return system_text, chat_messages
+
+    async def _stream_anthropic(self, messages, tools, temperature, max_tokens):
+        cfg = self._llm_config.anthropic
+
+        system_text, chat_messages = self._format_anthropic_messages(messages)
 
         kwargs: dict = {
             "model": cfg.model,
@@ -381,13 +430,43 @@ class LLMClient:
 
     async def _init_ollama(self) -> None:
         """Initialize Ollama via its OpenAI-compatible endpoint."""
+        import httpx
         from openai import AsyncOpenAI
 
         cfg = self._llm_config.ollama
+        base = cfg.base_url.rstrip("/")
+
+        # Verify Ollama is reachable before creating the client
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as http:
+                resp = await http.get(f"{base}/api/tags")
+                resp.raise_for_status()
+                models_data = resp.json()
+                available = [m["name"] for m in models_data.get("models", [])]
+                if cfg.model not in available:
+                    # Check without tag suffix (e.g. "llama3.2:1b" matches "llama3.2:1b")
+                    # Also check base name without tag
+                    base_name = cfg.model.split(":")[0]
+                    matching = [m for m in available if m == cfg.model or m.startswith(base_name + ":")]
+                    if not matching:
+                        log.warning(
+                            f"Ollama model '{cfg.model}' not found. "
+                            f"Available: {available[:10]}. Will attempt to use it anyway."
+                        )
+                    else:
+                        log.info(f"Ollama model '{cfg.model}' available")
+                else:
+                    log.info(f"Ollama model '{cfg.model}' available")
+        except Exception as e:
+            raise ConnectionError(
+                f"Cannot connect to Ollama at {base}. "
+                f"Is Ollama running? Error: {e}"
+            ) from e
+
         # Ollama serves OpenAI-compatible API at /v1
         self._client = AsyncOpenAI(
             api_key="ollama",  # Ollama doesn't need a real key
-            base_url=f"{cfg.base_url.rstrip('/')}/v1",
+            base_url=f"{base}/v1",
         )
         self._capabilities = ProviderCapabilities(
             tool_use=True,
@@ -580,22 +659,44 @@ class LLMClient:
         cfg = self._llm_config.local
         openai_messages = [m.to_openai_dict() for m in messages]
 
-        def _generate_stream():
-            return list(
-                self._local_model.create_chat_completion(
+        # Bridge sync generator → async iterator via queue.
+        # The sync generator runs in a thread and pushes chunks to the queue.
+        # The async side yields from the queue as items arrive.
+        _SENTINEL = object()
+        queue: asyncio.Queue = asyncio.Queue()
+        loop = asyncio.get_running_loop()
+
+        def _producer():
+            try:
+                for chunk in self._local_model.create_chat_completion(
                     messages=openai_messages,
                     temperature=temperature if temperature is not None else cfg.temperature,
                     max_tokens=max_tokens or cfg.max_gen_tokens,
                     top_p=cfg.top_p,
                     stream=True,
-                )
-            )
+                ):
+                    loop.call_soon_threadsafe(queue.put_nowait, chunk)
+            except Exception as exc:
+                loop.call_soon_threadsafe(queue.put_nowait, exc)
+            finally:
+                loop.call_soon_threadsafe(queue.put_nowait, _SENTINEL)
 
-        chunks = await asyncio.to_thread(_generate_stream)
-        for chunk in chunks:
-            delta = chunk["choices"][0].get("delta", {})
+        # Start producer thread (non-blocking)
+        thread_future = loop.run_in_executor(None, _producer)
+
+        # Consume from queue as chunks arrive
+        while True:
+            item = await queue.get()
+            if item is _SENTINEL:
+                break
+            if isinstance(item, Exception):
+                raise item
+            delta = item["choices"][0].get("delta", {})
             if "content" in delta and delta["content"]:
                 yield delta["content"]
+
+        # Ensure thread is done (propagate any unhandled errors)
+        await thread_future
 
     @staticmethod
     def _clean_local_response(text: str) -> str:

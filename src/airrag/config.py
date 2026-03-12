@@ -53,8 +53,7 @@ class LocalLLMConfig:
 @dataclass
 class OllamaConfig:
     base_url: str = "http://localhost:11434"
-    # model: str = "llama3.1:8b"
-    model: str = "qwen3.5:4b"
+    model: str = "llama3.2:1b"
     max_tokens: int = 4096
     temperature: float = 0.1
     num_ctx: int = 8192  # context window
@@ -63,6 +62,7 @@ class OllamaConfig:
 @dataclass
 class LLMConfig:
     provider: str = "openai"  # "openai" | "anthropic" | "local" | "ollama"
+    timeout: float = 120.0  # seconds — max time for a single LLM call (0 = no timeout)
     openai: OpenAIConfig = field(default_factory=OpenAIConfig)
     anthropic: AnthropicConfig = field(default_factory=AnthropicConfig)
     local: LocalLLMConfig = field(default_factory=LocalLLMConfig)
@@ -117,7 +117,7 @@ class ChunkConfig:
 class QueryExpansionConfig:
     enabled: bool = True
     max_variants: int = 2
-    mode: str = "keyword"  # "keyword" or "llm"
+    mode: str = "keyword"  # "keyword" | "semantic" | "both"
 
 
 @dataclass
@@ -209,6 +209,54 @@ class AirRAGConfig:
     @classmethod
     def default(cls) -> AirRAGConfig:
         return cls()
+
+    def validate(self) -> list[str]:
+        """Validate config invariants. Returns list of error messages (empty = valid)."""
+        errors = []
+
+        # Retriever invariants
+        r = self.retriever
+        if r.rerank_top_k < r.final_top_k:
+            errors.append(
+                f"retriever.rerank_top_k ({r.rerank_top_k}) must be >= "
+                f"retriever.final_top_k ({r.final_top_k})"
+            )
+        if r.bm25_top_k <= 0:
+            errors.append(f"retriever.bm25_top_k must be > 0, got {r.bm25_top_k}")
+        if r.dense_top_k <= 0:
+            errors.append(f"retriever.dense_top_k must be > 0, got {r.dense_top_k}")
+        if not 0 <= r.min_relevance_score <= 1:
+            errors.append(
+                f"retriever.min_relevance_score must be in [0, 1], got {r.min_relevance_score}"
+            )
+
+        # Chunk invariants
+        c = self.chunk
+        if c.chunk_overlap >= c.chunk_size:
+            errors.append(
+                f"chunk.chunk_overlap ({c.chunk_overlap}) must be < "
+                f"chunk.chunk_size ({c.chunk_size})"
+            )
+        if c.chunk_size <= 0:
+            errors.append(f"chunk.chunk_size must be > 0, got {c.chunk_size}")
+
+        # LLM invariants
+        if self.llm.provider not in ("openai", "anthropic", "local", "ollama"):
+            errors.append(f"llm.provider must be openai|anthropic|local|ollama, got '{self.llm.provider}'")
+        if self.llm.timeout < 0:
+            errors.append(f"llm.timeout must be >= 0, got {self.llm.timeout}")
+
+        # Parser invariants
+        if self.parser.backend not in ("auto", "docling", "pdfplumber", "marker"):
+            errors.append(f"parser.backend must be auto|docling|pdfplumber|marker, got '{self.parser.backend}'")
+        if self.parser.quality not in ("fast", "standard", "full"):
+            errors.append(f"parser.quality must be fast|standard|full, got '{self.parser.quality}'")
+
+        # Conversation invariants
+        if self.conversation.max_agent_iterations < 1:
+            errors.append(f"conversation.max_agent_iterations must be >= 1, got {self.conversation.max_agent_iterations}")
+
+        return errors
 
 
 def _merge_section(target: object, data: dict[str, Any]) -> None:

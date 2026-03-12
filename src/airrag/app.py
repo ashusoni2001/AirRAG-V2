@@ -63,6 +63,13 @@ class ApplicationContext:
 
         self.config.llm.provider = provider
 
+        # Validate config invariants
+        errors = self.config.validate()
+        if errors:
+            error_msg = "Config validation failed:\n  " + "\n  ".join(errors)
+            log.error(error_msg)
+            raise ValueError(error_msg)
+
         # Shutdown existing LLM client
         if self.llm_client:
             await self.llm_client.shutdown()
@@ -104,8 +111,10 @@ class ApplicationContext:
         )
         self.engine._memory_manager = self.memory_manager
 
-        # Register tools — shared pipeline (single reranker)
-        self._rag_pipeline = RAGSearchPipeline(self.config, self.knowledge_store, self.embedder)
+        # Register tools — shared pipeline (single reranker + optional semantic expansion)
+        self._rag_pipeline = RAGSearchPipeline(
+            self.config, self.knowledge_store, self.embedder, llm=self.llm_client,
+        )
         rag_tool = create_rag_search_tool(
             self.config, self.knowledge_store, self.embedder, pipeline=self._rag_pipeline,
         )

@@ -7,10 +7,12 @@ Persistent asyncio event loop thread (no asyncio.run() per message).
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 
 # Add src to path
@@ -301,6 +303,315 @@ def delete_current_session() -> tuple[list, str]:
     return [], get_session_list()
 
 
+# ── Eval Tab ─────────────────────────────────────────────────────────────
+
+EVAL_DATASETS_DIR = Path(__file__).parent.parent / "tests" / "eval" / "datasets"
+
+
+def _list_eval_datasets() -> list[str]:
+    """List available eval dataset JSON files."""
+    if not EVAL_DATASETS_DIR.exists():
+        return []
+    return [f.name for f in sorted(EVAL_DATASETS_DIR.glob("*.json"))]
+
+
+def _load_eval_questions(dataset_name: str, doc_filter: str = "") -> list[dict]:
+    """Load questions from a dataset file, optionally filtering by ID prefix."""
+    path = EVAL_DATASETS_DIR / dataset_name
+    if not path.exists():
+        return []
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    questions = data.get("questions", [])
+    # Only answerable questions
+    questions = [q for q in questions if q.get("is_answerable", True)]
+    if doc_filter.strip():
+        questions = [q for q in questions if q["id"].startswith(doc_filter.strip())]
+    return questions
+
+
+def load_eval_preview(dataset_name: str, doc_filter: str) -> str:
+    """Load and preview eval questions."""
+    if not dataset_name:
+        return "Select a dataset first."
+    questions = _load_eval_questions(dataset_name, doc_filter)
+    if not questions:
+        return "No matching questions found."
+    lines = [f"**{len(questions)} answerable questions loaded:**\n"]
+    for q in questions:
+        lines.append(f"- **{q['id']}** [{q['category']}/{q['difficulty']}]: {q['question'][:80]}")
+    return "\n".join(lines)
+
+
+def _parse_judge_response(text: str) -> tuple[int, str]:
+    """Extract score and reason from LLM judge output.
+
+    Handles multiple formats:
+    - Plain JSON: {"score": 5, "reason": "..."}
+    - Markdown fenced: ```json\n{"score": 5}\n```
+    - Fallback: regex for "score": N
+    """
+    import re
+
+    # Strategy 1: Try direct JSON parse
+    try:
+        result = json.loads(text)
+        return int(result["score"]), result.get("reason", "")
+    except (json.JSONDecodeError, KeyError, ValueError, TypeError):
+        pass
+
+    # Strategy 2: Extract JSON from markdown code block
+    # Match ```json ... ``` or ``` ... ``` (greedy inner match)
+    fence_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
+    if fence_match:
+        try:
+            result = json.loads(fence_match.group(1))
+            return int(result["score"]), result.get("reason", "")
+        except (json.JSONDecodeError, KeyError, ValueError, TypeError):
+            pass
+
+    # Strategy 3: Find any JSON object in the text
+    brace_match = re.search(r"\{[^{}]*\"score\"[^{}]*\}", text)
+    if brace_match:
+        try:
+            result = json.loads(brace_match.group(0))
+            return int(result["score"]), result.get("reason", "")
+        except (json.JSONDecodeError, KeyError, ValueError, TypeError):
+            pass
+
+    # Strategy 4: Regex for score value as last resort
+    score_match = re.search(r"[\"']?score[\"']?\s*[:=]\s*(\d)", text)
+    if score_match:
+        return int(score_match.group(1)), f"Extracted from text: {text[:100]}"
+
+    raise ValueError(f"Could not parse judge score from: {text[:200]}")
+
+
+async def _eval_single_question(question: dict) -> dict:
+    """Run a single question through RAG pipeline + LLM judge."""
+    q_text = question["question"]
+    ref_answer = question.get("reference_answer", "")
+    q_id = question["id"]
+
+    # Step 1: RAG search to get context
+    rag_pipeline = ctx._rag_pipeline
+    if not rag_pipeline:
+        return {"id": q_id, "error": "RAG pipeline not initialized"}
+
+    try:
+        context = rag_pipeline.search(q_text, top_k=5)
+    except Exception as e:
+        return {"id": q_id, "error": f"RAG search failed: {e}"}
+
+    # Step 2: LLM generates answer from context
+    from airrag.types import Message, Role
+    answer_messages = [
+        Message(role=Role.SYSTEM, content=(
+            "You are a helpful assistant. Answer the user's question using ONLY the provided context. "
+            "If the context doesn't contain enough information, say so. Be concise and accurate."
+        )),
+        Message(role=Role.USER, content=(
+            f"Context:\n{context}\n\n"
+            f"Question: {q_text}\n\n"
+            "Answer:"
+        )),
+    ]
+
+    try:
+        answer_resp = await ctx.llm_client.chat(answer_messages, temperature=0.1, max_tokens=500)
+        generated_answer = answer_resp.content.strip()
+    except Exception as e:
+        return {"id": q_id, "error": f"LLM answer failed: {e}"}
+
+    # Step 3: LLM judges the answer
+    judge_messages = [
+        Message(role=Role.SYSTEM, content=(
+            "You are an evaluation judge. Compare a generated answer against a reference answer "
+            "for a given question. Score from 1-5:\n"
+            "5 = Perfect: covers all key points from reference\n"
+            "4 = Good: covers most key points, minor omissions\n"
+            "3 = Partial: covers some key points but misses important ones\n"
+            "2 = Poor: mostly wrong or very incomplete\n"
+            "1 = Fail: completely wrong, irrelevant, or says 'not found' when answer exists\n\n"
+            "Respond with ONLY a JSON object: {\"score\": N, \"reason\": \"brief explanation\"}"
+        )),
+        Message(role=Role.USER, content=(
+            f"Question: {q_text}\n\n"
+            f"Reference Answer: {ref_answer}\n\n"
+            f"Generated Answer: {generated_answer}\n\n"
+            "Judge the generated answer:"
+        )),
+    ]
+
+    judge_raw = ""
+    try:
+        judge_resp = await ctx.llm_client.chat(judge_messages, temperature=0.0, max_tokens=200)
+        judge_raw = judge_resp.content.strip()
+        score, reason = _parse_judge_response(judge_raw)
+    except Exception as exc:
+        score = 0
+        reason = f"Judge error: {exc}. Raw: {judge_raw[:100] if judge_raw else 'N/A'}"
+
+    return {
+        "id": q_id,
+        "question": q_text,
+        "category": question.get("category", ""),
+        "difficulty": question.get("difficulty", ""),
+        "generated_answer": generated_answer,
+        "reference_answer": ref_answer,
+        "score": score,
+        "reason": reason,
+        "verdict": "PASS" if score >= 3 else "FAIL",
+    }
+
+
+def _save_eval_results(dataset_name: str, results: list[dict]) -> None:
+    """Save partial or complete eval results to JSON (survives interruption)."""
+    report_dir = Path(__file__).parent.parent / "tests" / "eval" / "reports"
+    report_dir.mkdir(exist_ok=True)
+    report_path = report_dir / f"llm_eval_{dataset_name.replace('.json', '')}.json"
+
+    scored = [r for r in results if "error" not in r]
+    avg_score = sum(r["score"] for r in scored) / len(scored) if scored else 0
+    pass_count = sum(1 for r in scored if r["verdict"] == "PASS") if scored else 0
+    pass_rate = pass_count / len(scored) * 100 if scored else 0
+
+    with open(report_path, "w", encoding="utf-8") as f:
+        json.dump({
+            "summary": {"avg_score": avg_score, "pass_rate": pass_rate, "total": len(results)},
+            "results": results,
+        }, f, indent=2, ensure_ascii=False)
+
+
+def _build_eval_display(results: list[dict]) -> tuple[str, str]:
+    """Build summary + details markdown from results list."""
+    scored = [r for r in results if "error" not in r]
+    errors = [r for r in results if "error" in r]
+    if scored:
+        avg_score = sum(r["score"] for r in scored) / len(scored)
+        pass_count = sum(1 for r in scored if r["verdict"] == "PASS")
+        pass_rate = pass_count / len(scored) * 100
+    else:
+        avg_score = 0
+        pass_rate = 0
+        pass_count = 0
+
+    # Category breakdown
+    cats = {}
+    for r in scored:
+        cat = r.get("category", "unknown")
+        cats.setdefault(cat, []).append(r["score"])
+
+    summary_lines = [
+        f"## Eval Results: {len(scored)} questions scored, {len(errors)} errors\n",
+        f"| Metric | Value |",
+        f"|--------|-------|",
+        f"| **Avg Score** | **{avg_score:.2f} / 5** |",
+        f"| **Pass Rate (>=3)** | **{pass_count}/{len(scored)} ({pass_rate:.0f}%)** |",
+        f"| Errors | {len(errors)} |",
+        f"\n### Per Category\n",
+        f"| Category | Avg Score | Pass Rate |",
+        f"|----------|-----------|-----------|",
+    ]
+    for cat, scores in sorted(cats.items()):
+        cat_avg = sum(scores) / len(scores)
+        cat_pass = sum(1 for s in scores if s >= 3) / len(scores) * 100
+        summary_lines.append(f"| {cat} | {cat_avg:.2f} | {cat_pass:.0f}% |")
+
+    summary = "\n".join(summary_lines)
+
+    # Build detailed results table
+    detail_lines = [
+        "\n### Per Question\n",
+        "| ID | Category | Score | Verdict | Reason |",
+        "|----|----------|-------|---------|--------|",
+    ]
+    for r in results:
+        if "error" in r:
+            detail_lines.append(f"| {r['id']} | - | - | ERROR | {r['error'][:60]} |")
+        else:
+            detail_lines.append(
+                f"| {r['id']} | {r['category']} | {r['score']}/5 | {r['verdict']} | {r['reason'][:80]} |"
+            )
+
+    details = "\n".join(detail_lines)
+    return summary, details
+
+
+def run_eval(dataset_name: str, doc_filter: str, progress=gr.Progress()) -> tuple[str, str]:
+    """Run full eval: RAG search + LLM answer + LLM judge for each question.
+
+    Saves results after EACH question so partial results survive interruption.
+    """
+    if not ctx.llm_client or not ctx._rag_pipeline:
+        return "System not initialized. Click Initialize first.", ""
+
+    questions = _load_eval_questions(dataset_name, doc_filter)
+    if not questions:
+        return "No questions to evaluate.", ""
+
+    results = []
+    progress(0, desc="Starting evaluation...")
+
+    for i, q in enumerate(questions):
+        progress((i + 0.5) / len(questions), desc=f"Evaluating {q['id']}...")
+        try:
+            result = _run_async(_eval_single_question(q), timeout=120)
+            results.append(result)
+        except Exception as e:
+            results.append({"id": q["id"], "error": str(e), "score": 0, "verdict": "ERROR"})
+
+        # Save after EACH question — partial results survive interruption
+        _save_eval_results(dataset_name, results)
+        progress((i + 1) / len(questions), desc=f"Done {i+1}/{len(questions)}")
+
+    return _build_eval_display(results)
+
+
+def load_last_results(dataset_name: str) -> tuple[str, str]:
+    """Load and display results from the last eval run (including partial runs)."""
+    report_path = Path(__file__).parent.parent / "tests" / "eval" / "reports" / f"llm_eval_{dataset_name.replace('.json', '')}.json"
+    if not report_path.exists():
+        return "No eval results found. Run eval first.", ""
+
+    with open(report_path, encoding="utf-8") as f:
+        data = json.load(f)
+
+    results = data.get("results", [])
+    if not results:
+        return "No results in file.", ""
+
+    return _build_eval_display(results)
+
+
+def show_failed_details(dataset_name: str) -> str:
+    """Show detailed Q&A for failed questions from the last eval run."""
+    report_path = Path(__file__).parent.parent / "tests" / "eval" / "reports" / f"llm_eval_{dataset_name.replace('.json', '')}.json"
+    if not report_path.exists():
+        return "No eval results found. Run eval first."
+
+    with open(report_path, encoding="utf-8") as f:
+        data = json.load(f)
+
+    failures = [r for r in data["results"] if r.get("verdict") in ("FAIL", "ERROR")]
+    if not failures:
+        return "No failures! All questions passed."
+
+    lines = [f"## {len(failures)} Failed Questions\n"]
+    for r in failures:
+        lines.append(f"### {r['id']} [{r.get('category', '?')}/{r.get('difficulty', '?')}]")
+        lines.append(f"**Q:** {r.get('question', 'N/A')}\n")
+        if "error" in r:
+            lines.append(f"**Error:** {r['error']}\n")
+        else:
+            lines.append(f"**Generated:** {r.get('generated_answer', 'N/A')[:300]}\n")
+            lines.append(f"**Reference:** {r.get('reference_answer', 'N/A')[:300]}\n")
+            lines.append(f"**Score:** {r['score']}/5 — {r.get('reason', '')}\n")
+        lines.append("---\n")
+
+    return "\n".join(lines)
+
+
 # ── Build UI ─────────────────────────────────────────────────────────────
 
 
@@ -370,18 +681,42 @@ def build_ui() -> gr.Blocks:
                 load_session_btn = gr.Button("Load Session", size="sm")
                 session_list_display = gr.Markdown("No sessions yet.")
 
-            # Main chat area
+            # Main area with tabs
             with gr.Column(scale=3):
-                chatbot = gr.Chatbot(
-                    label="Chat",
-                    height=600,
-                )
-                msg_input = gr.Textbox(
-                    label="Message",
-                    placeholder="Ask me anything about your documents...",
-                    lines=2,
-                    submit_btn=True,
-                )
+                with gr.Tabs():
+                    with gr.Tab("Chat"):
+                        chatbot = gr.Chatbot(
+                            label="Chat",
+                            height=600,
+                        )
+                        msg_input = gr.Textbox(
+                            label="Message",
+                            placeholder="Ask me anything about your documents...",
+                            lines=2,
+                            submit_btn=True,
+                        )
+
+                    with gr.Tab("Eval"):
+                        gr.Markdown("### Pipeline Evaluation — AI Judge")
+                        with gr.Row():
+                            eval_dataset = gr.Dropdown(
+                                choices=_list_eval_datasets(),
+                                value="testing_questions.json" if "testing_questions.json" in _list_eval_datasets() else None,
+                                label="Dataset",
+                            )
+                            eval_filter = gr.Textbox(
+                                label="ID Filter (e.g. 'pa_')",
+                                value="",
+                                placeholder="Leave empty for all",
+                            )
+                        with gr.Row():
+                            preview_btn = gr.Button("Preview Questions", size="sm")
+                            run_eval_btn = gr.Button("Run Eval", variant="primary")
+                            load_results_btn = gr.Button("Load Last Results", size="sm")
+                            show_fails_btn = gr.Button("Show Failures", variant="secondary", size="sm")
+                        eval_preview = gr.Markdown("Select a dataset and click Preview.")
+                        eval_summary = gr.Markdown("")
+                        eval_details = gr.Markdown("")
 
         # ── Event handlers ─────────────────────────────────────────────
 
@@ -416,6 +751,12 @@ def build_ui() -> gr.Blocks:
         new_session_btn.click(fn=new_session, outputs=[chatbot, session_list_display])
         delete_session_btn.click(fn=delete_current_session, outputs=[chatbot, session_list_display])
         load_session_btn.click(fn=load_session, inputs=[session_id_input], outputs=[chatbot, session_list_display])
+
+        # Eval tab handlers
+        preview_btn.click(fn=load_eval_preview, inputs=[eval_dataset, eval_filter], outputs=[eval_preview])
+        run_eval_btn.click(fn=run_eval, inputs=[eval_dataset, eval_filter], outputs=[eval_summary, eval_details])
+        load_results_btn.click(fn=load_last_results, inputs=[eval_dataset], outputs=[eval_summary, eval_details])
+        show_fails_btn.click(fn=show_failed_details, inputs=[eval_dataset], outputs=[eval_details])
 
         app.load(fn=lambda: get_session_list(), outputs=[session_list_display])
 

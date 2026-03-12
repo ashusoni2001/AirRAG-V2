@@ -7,10 +7,13 @@ Runs the full retrieval evaluation (with reranker) and saves:
 Usage:
     cd AirRag-v2
     python -m tests.eval.scripts.run_baseline
+    python -m tests.eval.scripts.run_baseline --rerank_top_k 30 --final_top_k 8
+    python -m tests.eval.scripts.run_baseline --output_prefix experiment1
 """
 
 from __future__ import annotations
 
+import argparse
 import sys
 import logging
 from pathlib import Path
@@ -40,19 +43,72 @@ THRESHOLDS = {
 }
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Run retrieval evaluation baseline")
+    parser.add_argument("--rerank_top_k", type=int, default=None,
+                        help="Override retriever rerank_top_k (default: config value)")
+    parser.add_argument("--final_top_k", type=int, default=None,
+                        help="Override retriever final_top_k (default: config value)")
+    parser.add_argument("--bm25_top_k", type=int, default=None,
+                        help="Override retriever bm25_top_k (default: config value)")
+    parser.add_argument("--dense_top_k", type=int, default=None,
+                        help="Override retriever dense_top_k (default: config value)")
+    parser.add_argument("--min_relevance_score", type=float, default=None,
+                        help="Override min_relevance_score (default: config value)")
+    parser.add_argument("--output_prefix", type=str, default="baseline",
+                        help="Report filename prefix (default: baseline)")
+    parser.add_argument("--dataset", type=str, default=None,
+                        help="Path to dataset JSON (default: questions.json)")
+    parser.add_argument("--doc", type=str, default=None,
+                        help="Filter to questions with ID prefix (e.g., 'pa_' for testing.pdf)")
+    return parser.parse_args()
+
+
 def main():
+    args = parse_args()
     REPORTS_DIR.mkdir(exist_ok=True)
 
     # Load dataset
-    print("Loading dataset...")
-    dataset = load_dataset(DATASET_PATH)
+    dataset_path = Path(args.dataset) if args.dataset else DATASET_PATH
+    print(f"Loading dataset from {dataset_path.name}...")
+    dataset = load_dataset(dataset_path)
+
+    # Filter by document prefix if specified
+    if args.doc:
+        prefix = args.doc
+        original_count = len(dataset.questions)
+        dataset.questions = [q for q in dataset.questions if q.id.startswith(prefix)]
+        print(f"  Filtered to '{prefix}*': {len(dataset.questions)}/{original_count} questions")
+
     warnings = validate_dataset_completeness(dataset)
     for w in warnings:
         print(f"  Warning: {w}")
 
-    # Init pipeline
+    # Init pipeline with optional overrides
     print("Initializing pipeline...")
     config = AirRAGConfig.default()
+
+    # Apply CLI overrides to retriever config
+    overrides = {}
+    if args.rerank_top_k is not None:
+        config.retriever.rerank_top_k = args.rerank_top_k
+        overrides["rerank_top_k"] = args.rerank_top_k
+    if args.final_top_k is not None:
+        config.retriever.final_top_k = args.final_top_k
+        overrides["final_top_k"] = args.final_top_k
+    if args.bm25_top_k is not None:
+        config.retriever.bm25_top_k = args.bm25_top_k
+        overrides["bm25_top_k"] = args.bm25_top_k
+    if args.dense_top_k is not None:
+        config.retriever.dense_top_k = args.dense_top_k
+        overrides["dense_top_k"] = args.dense_top_k
+    if args.min_relevance_score is not None:
+        config.retriever.min_relevance_score = args.min_relevance_score
+        overrides["min_relevance_score"] = args.min_relevance_score
+
+    if overrides:
+        print(f"  Config overrides: {overrides}")
+
     store = KnowledgeStore(config.storage.knowledge_db)
     store.connect()
 
@@ -70,6 +126,7 @@ def main():
         embedder=embedder,
         reranker=reranker,
         k_values=[1, 3, 5, 10],
+        rerank_top_k=config.retriever.rerank_top_k,
     )
     result = runner.run(dataset, answerable_only=True)
 
@@ -77,8 +134,9 @@ def main():
     md_report = generate_markdown_report(result, thresholds=THRESHOLDS)
     json_report = generate_json_report(result)
 
-    md_path = REPORTS_DIR / "baseline_report.md"
-    json_path = REPORTS_DIR / "baseline_report.json"
+    prefix = args.output_prefix
+    md_path = REPORTS_DIR / f"{prefix}_report.md"
+    json_path = REPORTS_DIR / f"{prefix}_report.json"
 
     md_path.write_text(md_report, encoding="utf-8")
     json_path.write_text(json_report, encoding="utf-8")
