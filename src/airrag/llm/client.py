@@ -112,8 +112,14 @@ class LLMClient:
             log.info("Local model unloaded")
 
         if self._client is not None:
-            if hasattr(self._client, "close"):
-                await self._client.close()
+            try:
+                if hasattr(self._client, "aclose"):
+                    await self._client.aclose()
+                elif hasattr(self._client, "close"):
+                    await self._client.close()
+            except TypeError:
+                # Fallback for clients where aclose/close isn't a proper coroutine
+                pass
             self._client = None
 
         self._initialized = False
@@ -429,9 +435,14 @@ class LLMClient:
     # ── Ollama Backend ──────────────────────────────────────────────────────
 
     async def _init_ollama(self) -> None:
-        """Initialize Ollama via its OpenAI-compatible endpoint."""
+        """Initialize Ollama via its native API.
+
+        Uses /api/chat (not /v1 OpenAI-compat) so we can:
+        - Pass ``think: false`` to disable Qwen3.5 extended thinking
+        - Pass ``options.num_ctx`` to control context window / VRAM
+        - Get content in the ``content`` field (not hidden in ``reasoning``)
+        """
         import httpx
-        from openai import AsyncOpenAI
 
         cfg = self._llm_config.ollama
         base = cfg.base_url.rstrip("/")
@@ -444,8 +455,6 @@ class LLMClient:
                 models_data = resp.json()
                 available = [m["name"] for m in models_data.get("models", [])]
                 if cfg.model not in available:
-                    # Check without tag suffix (e.g. "llama3.2:1b" matches "llama3.2:1b")
-                    # Also check base name without tag
                     base_name = cfg.model.split(":")[0]
                     matching = [m for m in available if m == cfg.model or m.startswith(base_name + ":")]
                     if not matching:
@@ -463,10 +472,11 @@ class LLMClient:
                 f"Is Ollama running? Error: {e}"
             ) from e
 
-        # Ollama serves OpenAI-compatible API at /v1
-        self._client = AsyncOpenAI(
-            api_key="ollama",  # Ollama doesn't need a real key
-            base_url=f"{base}/v1",
+        # Persistent HTTP client for Ollama native API.
+        # Timeout is generous — asyncio.wait_for in chat() controls the real deadline.
+        self._client = httpx.AsyncClient(
+            base_url=base,
+            timeout=httpx.Timeout(300.0, connect=10.0),
         )
         self._capabilities = ProviderCapabilities(
             tool_use=True,
@@ -476,64 +486,113 @@ class LLMClient:
             json_mode=True,
         )
 
+    @staticmethod
+    def _message_to_ollama(m: "Message") -> dict:
+        """Convert a Message to Ollama's native /api/chat format.
+
+        Differs from OpenAI format in two ways:
+        - tool_calls[].function.arguments must be a dict, not a JSON string
+        - tool_calls[] must NOT include ``"type": "function"``
+        """
+        msg: dict = {"role": m.role.value, "content": m.content}
+        if m.tool_calls:
+            msg["tool_calls"] = [
+                {
+                    "id": tc.id,
+                    "function": {"name": tc.name, "arguments": tc.arguments},
+                }
+                for tc in m.tool_calls
+            ]
+        if m.tool_call_id:
+            msg["tool_call_id"] = m.tool_call_id
+        return msg
+
+    def _build_ollama_payload(
+        self, messages, tools, temperature, max_tokens, *, stream: bool,
+    ) -> dict:
+        """Build the JSON payload for Ollama's native /api/chat endpoint."""
+        cfg = self._llm_config.ollama
+        payload: dict = {
+            "model": cfg.model,
+            "messages": [self._message_to_ollama(m) for m in messages],
+            "stream": stream,
+            "think": False,
+            "options": {
+                "num_ctx": cfg.num_ctx,
+                "temperature": temperature if temperature is not None else cfg.temperature,
+                "num_predict": max_tokens or cfg.max_tokens,
+            },
+        }
+        if tools and self._capabilities.tool_use:
+            payload["tools"] = tools
+        return payload
+
     async def _chat_ollama(
         self, messages, tools, temperature, max_tokens
     ) -> LLMResponse:
-        """Chat via Ollama — uses OpenAI-compatible API."""
-        cfg = self._llm_config.ollama
-        kwargs: dict = {
-            "model": cfg.model,
-            "messages": [m.to_openai_dict() for m in messages],
-            "temperature": temperature if temperature is not None else cfg.temperature,
-            "max_tokens": max_tokens or cfg.max_tokens,
-        }
-        if tools and self._capabilities.tool_use:
-            kwargs["tools"] = tools
+        """Chat via Ollama native API (/api/chat)."""
+        payload = self._build_ollama_payload(
+            messages, tools, temperature, max_tokens, stream=False,
+        )
 
-        response = await self._client.chat.completions.create(**kwargs)
-        choice = response.choices[0]
+        resp = await self._client.post("/api/chat", json=payload)
+        resp.raise_for_status()
+        data = resp.json()
+
+        msg = data.get("message", {})
+        content = msg.get("content", "") or ""
 
         tool_calls = []
-        if choice.message.tool_calls:
-            for tc in choice.message.tool_calls:
-                try:
-                    args = json.loads(tc.function.arguments)
-                except (json.JSONDecodeError, TypeError) as e:
-                    log.warning(f"Ollama: failed to parse tool arguments for {tc.function.name}: {e}")
-                    args = {}
+        if msg.get("tool_calls"):
+            for tc in msg["tool_calls"]:
+                func = tc.get("function", {})
+                args = func.get("arguments", {})
+                if isinstance(args, str):
+                    try:
+                        args = json.loads(args)
+                    except (json.JSONDecodeError, TypeError):
+                        args = {}
                 tool_calls.append(
                     ToolCall(
-                        id=tc.id,
-                        name=tc.function.name,
+                        id=tc.get("id", f"call_{id(tc)}"),
+                        name=func.get("name", ""),
                         arguments=args,
                     )
                 )
 
+        finish = "stop"
+        if tool_calls:
+            finish = "tool_calls"
+        elif data.get("done_reason") == "length":
+            finish = "length"
+
         return LLMResponse(
-            content=choice.message.content or "",
+            content=content,
             tool_calls=tool_calls,
-            finish_reason=choice.finish_reason or "stop",
-            prompt_tokens=response.usage.prompt_tokens if response.usage else 0,
-            completion_tokens=response.usage.completion_tokens if response.usage else 0,
+            finish_reason=finish,
+            prompt_tokens=data.get("prompt_eval_count", 0),
+            completion_tokens=data.get("eval_count", 0),
         )
 
     async def _stream_ollama(self, messages, tools, temperature, max_tokens):
-        """Stream via Ollama — uses OpenAI-compatible API."""
-        cfg = self._llm_config.ollama
-        kwargs: dict = {
-            "model": cfg.model,
-            "messages": [m.to_openai_dict() for m in messages],
-            "temperature": temperature if temperature is not None else cfg.temperature,
-            "max_tokens": max_tokens or cfg.max_tokens,
-            "stream": True,
-        }
-        if tools and self._capabilities.tool_use:
-            kwargs["tools"] = tools
+        """Stream via Ollama native API (/api/chat, NDJSON)."""
+        payload = self._build_ollama_payload(
+            messages, tools, temperature, max_tokens, stream=True,
+        )
 
-        stream = await self._client.chat.completions.create(**kwargs)
-        async for chunk in stream:
-            if chunk.choices and chunk.choices[0].delta.content:
-                yield chunk.choices[0].delta.content
+        async with self._client.stream("POST", "/api/chat", json=payload) as resp:
+            resp.raise_for_status()
+            async for line in resp.aiter_lines():
+                if not line.strip():
+                    continue
+                try:
+                    data = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                msg = data.get("message", {})
+                token = msg.get("content", "")
+                if token:
+                    yield token
 
     # ── Local GGUF Backend ─────────────────────────────────────────────────
 

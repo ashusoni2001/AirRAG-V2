@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -9,16 +11,22 @@ from pydantic import BaseModel, Field
 
 
 class InitRequest(BaseModel):
-    provider: str = Field(
+    provider: Literal["openai", "anthropic", "ollama", "local"] = Field(
         default="openai",
         description="LLM provider: openai, anthropic, ollama, or local",
     )
 
 
 class ChatRequest(BaseModel):
-    message: str = Field(..., description="User message")
-    session_id: str | None = Field(default=None, description="Session ID (auto-created if None)")
-    user_id: str | None = Field(default="default_user", description="User ID")
+    message: str = Field(
+        ..., description="User message", min_length=1, max_length=50_000,
+    )
+    session_id: str | None = Field(
+        default=None, description="Session ID (auto-created if None)", max_length=100,
+    )
+    user_id: str | None = Field(
+        default="default_user", description="User ID", max_length=100,
+    )
 
 
 # ── Response Models ───────────────────────────────────────────────────────

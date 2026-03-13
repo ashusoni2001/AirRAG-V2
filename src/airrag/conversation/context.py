@@ -30,6 +30,7 @@ DEFAULT_SYSTEM_PROMPT = """You are AirRAG, an intelligent assistant with access 
 - Search the knowledge base for relevant information (rag_search)
 - Analyze structured data — tables, comparisons, statistics (analyze_data)
 - Remember important details from past conversations (memory_recall)
+- Search conversation history across all sessions (conversation_history)
 
 ## Guidelines:
 - Always cite your sources with document name and page number when using retrieved data
@@ -38,6 +39,7 @@ DEFAULT_SYSTEM_PROMPT = """You are AirRAG, an intelligent assistant with access 
 - If the knowledge base doesn't contain relevant information, say so clearly
 - Generate markdown tables for structured comparisons
 - Be concise and direct. Lead with the answer.
+- When the user asks about past questions, conversations, or what was discussed before, use the conversation_history tool
 """
 
 

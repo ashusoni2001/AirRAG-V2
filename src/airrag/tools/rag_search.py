@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any
 
 from airrag.config import AirRAGConfig
 from airrag.conversation.engine import ToolDef
@@ -48,7 +47,23 @@ class RAGSearchPipeline:
             )
             log.info(f"Semantic query expansion enabled (mode={expansion_mode})")
 
-    def search(self, query: str, top_k: int = 5, collection: str | None = None) -> str:
+    async def expand_semantic(self, query: str) -> list[str]:
+        """Run semantic expansion in the async layer (safe for shared httpx client)."""
+        if not self._semantic_expander:
+            return []
+        try:
+            return await self._semantic_expander.expand(query)
+        except Exception as e:
+            log.warning(f"Semantic expansion failed: {e}")
+            return []
+
+    def search(
+        self,
+        query: str,
+        top_k: int = 5,
+        collection: str | None = None,
+        semantic_variants: list[str] | None = None,
+    ) -> str:
         """Run the full RAG retrieval pipeline. Returns formatted results with citations."""
         log.info(f"RAG search: query='{query[:80]}', top_k={top_k}, collection={collection}")
 
@@ -58,22 +73,14 @@ class RAGSearchPipeline:
             variants = self._expander.expand(query)
             log.debug(f"Keyword expansion: {len(variants)} variants")
 
-        # Semantic expansion (async LLM call from sync context)
-        if self._semantic_expander:
-            try:
-                semantic_variants = asyncio.run(self._semantic_expander.expand(query))
-                # Merge: add semantic rewrites that aren't duplicates
-                existing = {v.lower().strip() for v in variants}
-                for sv in semantic_variants[1:]:  # skip first (original query)
-                    if sv.lower().strip() not in existing:
-                        variants.append(sv)
-                        existing.add(sv.lower().strip())
-                log.debug(f"After semantic expansion: {len(variants)} total variants")
-            except RuntimeError:
-                # asyncio.run() fails if already in an event loop — use nest_asyncio or skip
-                log.debug("Semantic expansion skipped (already in event loop)")
-            except Exception as e:
-                log.warning(f"Semantic expansion failed: {e}")
+        # Merge pre-computed semantic variants (expanded in async layer)
+        if semantic_variants:
+            existing = {v.lower().strip() for v in variants}
+            for sv in semantic_variants[1:]:  # skip first (original query)
+                if sv.lower().strip() not in existing:
+                    variants.append(sv)
+                    existing.add(sv.lower().strip())
+            log.debug(f"After semantic expansion: {len(variants)} total variants")
 
         # 2–3. Multi-query retrieval with per-variant embeddings + RRF fusion
         all_results = []
@@ -133,7 +140,11 @@ def create_rag_search_tool(
     async def handler(
         query: str, top_k: int = 5, collection: str | None = None, **kwargs,
     ) -> str:
-        return await asyncio.to_thread(pipeline.search, query, top_k, collection)
+        # Semantic expansion runs in async layer (safe for shared httpx client)
+        sem_variants = await pipeline.expand_semantic(query)
+        return await asyncio.to_thread(
+            pipeline.search, query, top_k, collection, sem_variants,
+        )
 
     return ToolDef(
         name="rag_search",

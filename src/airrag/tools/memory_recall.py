@@ -6,10 +6,15 @@ from airrag.conversation.engine import ToolDef
 from airrag.conversation.memory import MemoryManager
 
 
-def create_memory_recall_tool(memory_manager: MemoryManager, user_id: str) -> ToolDef:
-    """Create the memory_recall tool for the agent (Phase 3: semantic search)."""
+def create_memory_recall_tool(memory_manager: MemoryManager, default_user_id: str = "default_user") -> ToolDef:
+    """Create the memory_recall tool for the agent (Phase 3: semantic search).
+
+    The user_id can be passed as an optional kwarg by the engine at call time.
+    Falls back to default_user_id if not provided.
+    """
 
     async def handler(query: str, **kwargs) -> str:
+        user_id = kwargs.get("_user_id", default_user_id)
         memories = memory_manager.retrieve_relevant(user_id, query, top_k=10)
 
         if not memories:

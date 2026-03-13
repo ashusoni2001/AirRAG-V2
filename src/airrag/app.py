@@ -52,6 +52,7 @@ class ApplicationContext:
         from airrag.store.state_store import StateStore
         from airrag.tools.analyze import create_analyze_tool
         from airrag.tools.clarify import create_clarify_tool
+        from airrag.tools.conversation_history import create_conversation_history_tool
         from airrag.tools.memory_recall import create_memory_recall_tool
         from airrag.tools.rag_search import RAGSearchPipeline, create_rag_search_tool
 
@@ -122,11 +123,13 @@ class ApplicationContext:
             self.config, self.knowledge_store, self.embedder, pipeline=self._rag_pipeline,
         )
         memory_tool = create_memory_recall_tool(self.memory_manager, "default_user")
+        history_tool = create_conversation_history_tool(self.state_store, "default_user")
         clarify_tool = create_clarify_tool()
 
         self.engine.register_tool(rag_tool)
         self.engine.register_tool(analyze_tool)
         self.engine.register_tool(memory_tool)
+        self.engine.register_tool(history_tool)
         self.engine.register_tool(clarify_tool)
 
         self._initialized = True

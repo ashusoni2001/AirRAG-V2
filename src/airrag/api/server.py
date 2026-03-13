@@ -13,6 +13,7 @@ import logging
 import os
 import time
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
@@ -33,10 +34,24 @@ from airrag.app import ApplicationContext
 
 log = logging.getLogger(__name__)
 
+# ── Application Context (created before lifespan so endpoints can reference it) ──
+ctx = ApplicationContext()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """FastAPI lifespan: clean shutdown of ApplicationContext on SIGTERM/SIGINT."""
+    log.info("AirRAG-V2 starting up")
+    yield
+    log.info("AirRAG-V2 shutting down — closing stores and releasing resources")
+    await ctx.shutdown()
+
+
 app = FastAPI(
     title="AirRAG-V2 API",
     version="2.0.0",
     description="Conversational Agent + RAG API with streaming support",
+    lifespan=lifespan,
 )
 
 # CORS: default to localhost origins; override via AIRRAG_CORS_ORIGINS env var
@@ -53,6 +68,23 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ── Global Exception Handler ────────────────────────────────────────────
+# Catches unhandled exceptions and returns a safe JSON error instead of
+# leaking Python tracebacks (file paths, library versions) to clients.
+
+from starlette.responses import JSONResponse
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    request_id = request.headers.get("X-Request-ID", "unknown")
+    log.error(f"[{request_id}] Unhandled exception on {request.method} {request.url.path}: {exc}", exc_info=True)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error", "request_id": request_id},
+    )
 
 
 class RequestTracingMiddleware(BaseHTTPMiddleware):
@@ -134,8 +166,6 @@ WS_RECEIVE_TIMEOUT = 300  # seconds — close idle WebSocket after 5 minutes
 
 # ── Application Context ──────────────────────────────────────────────────
 
-ctx = ApplicationContext()
-
 
 def _require_init():
     if not ctx.initialized:
@@ -174,13 +204,16 @@ async def chat(req: ChatRequest):
     _require_init()
 
     # Limit concurrent LLM requests to prevent GPU OOM
-    if _request_semaphore.locked():
+    # Use non-blocking acquire to avoid TOCTOU race
+    try:
+        await asyncio.wait_for(_request_semaphore.acquire(), timeout=0.0)
+    except asyncio.TimeoutError:
         raise HTTPException(
             status_code=429,
             detail=f"Too many concurrent requests (max {MAX_CONCURRENT_REQUESTS}). Try again shortly.",
         )
 
-    async with _request_semaphore:
+    try:
         session_id = req.session_id
         user_id = req.user_id or "default_user"
 
@@ -212,6 +245,8 @@ async def chat(req: ChatRequest):
             session_id=session_id,
             tools_used=tools_used,
         )
+    finally:
+        _request_semaphore.release()
 
 
 # ── WebSocket Streaming ─────────────────────────────────────────────────
@@ -293,7 +328,6 @@ async def upload_document(
     """Upload and index a document."""
     _require_init()
 
-    import shutil
     import tempfile
 
     # Validate file extension
@@ -331,6 +365,7 @@ async def upload_document(
 
         doc = ctx.indexer.index_document(
             tmp_path, parser_backend=parser_backend, parser_quality=parser_quality,
+            collection=collection or "default",
         )
         return DocumentInfo(
             id=doc.id,
@@ -362,6 +397,14 @@ async def list_documents():
         )
         for d in docs
     ]
+
+
+@app.delete("/documents/{doc_id}")
+async def delete_document(doc_id: int):
+    """Delete a document and its chunks."""
+    _require_init()
+    ctx.knowledge_store.delete_document(doc_id)
+    return {"status": "deleted", "doc_id": doc_id}
 
 
 # ── Sessions ─────────────────────────────────────────────────────────────
@@ -428,6 +471,14 @@ async def list_memories(user_id: str = "default_user", limit: int = 20):
         )
         for m in memories
     ]
+
+
+@app.delete("/memories/{memory_id}")
+async def delete_memory(memory_id: int):
+    """Deactivate a memory (soft delete)."""
+    _require_init()
+    ctx.state_store.deactivate_memory(memory_id)
+    return {"status": "deactivated", "memory_id": memory_id}
 
 
 # ── Health ───────────────────────────────────────────────────────────────

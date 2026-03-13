@@ -688,6 +688,7 @@ def build_ui() -> gr.Blocks:
                         chatbot = gr.Chatbot(
                             label="Chat",
                             height=600,
+                            buttons=["copy"],
                         )
                         msg_input = gr.Textbox(
                             label="Message",

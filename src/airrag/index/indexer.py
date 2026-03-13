@@ -35,6 +35,7 @@ class Indexer:
         self, path: Path,
         parser_backend: str | None = None,
         parser_quality: str | None = None,
+        collection: str = "default",
         rebuild_fts: bool = True,
     ) -> Document:
         """Full pipeline: parse -> chunk -> embed -> store.
@@ -142,7 +143,7 @@ class Indexer:
         # Insert chunk IDs, embed, and store vectors.
         # If embedding fails mid-batch, clean up the document record and partial
         # data so we don't leave zombie state (SQLite has IDs but LanceDB missing vectors).
-        chunk_ids = self._store.insert_chunks(doc_id, chunks)
+        chunk_ids = self._store.insert_chunks(doc_id, chunks, collection=collection)
 
         try:
             t_embed = time.perf_counter()

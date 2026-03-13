@@ -393,26 +393,7 @@ class KnowledgeStore:
             return 0
         try:
             safe_doc_id = _safe_int(doc_id, "doc_id")
-            doc_filter = f"doc_id = {safe_doc_id}"
-            results = (
-                self._chunks_table.search()
-                .where(doc_filter)
-                .select(["chunk_id"])
-                .limit(1)
-                .to_list()
-            )
-            # If at least one chunk exists, count via filter
-            if not results:
-                return 0
-            # Full count — search with high limit
-            all_results = (
-                self._chunks_table.search()
-                .where(doc_filter)
-                .select(["chunk_id"])
-                .limit(100000)
-                .to_list()
-            )
-            return len(all_results)
+            return self._chunks_table.count_rows(f"doc_id = {safe_doc_id}")
         except Exception as e:
             log.warning(f"count_chunks_for_doc({doc_id}) failed: {e}")
             return 0

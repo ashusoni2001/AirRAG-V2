@@ -69,7 +69,7 @@ backend = "cross-encoder"             # "cross-encoder" | "flashrank"
 [query_expansion]
 enabled = true
 max_variants = 2
-mode = "keyword"                      # "keyword" | "semantic" | "both"
+mode = "both"                         # "keyword" | "semantic" | "both"
                                       #   keyword  — morphological stemming only (zero cost)
                                       #   semantic — LLM-based query rewriting (uses configured provider)
                                       #   both     — keyword + semantic (max coverage)

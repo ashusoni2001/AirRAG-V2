@@ -283,6 +283,46 @@ class StateStore:
         ).fetchone()
         return row[0]
 
+    def get_user_turns(
+        self,
+        user_id: str,
+        limit: int = 20,
+        role_filter: str | None = None,
+        keyword: str | None = None,
+    ) -> list[tuple[Turn, str]]:
+        """Get recent turns across ALL sessions for a user, newest first.
+
+        Returns list of (Turn, session_title) tuples.
+        """
+        sql = (
+            "SELECT t.*, s.title AS session_title "
+            "FROM turns t "
+            "JOIN sessions s ON t.session_id = s.session_id "
+            "WHERE s.user_id = ?"
+        )
+        params: list = [user_id]
+
+        if role_filter:
+            sql += " AND t.role = ?"
+            params.append(role_filter)
+
+        if keyword:
+            sql += " AND t.content LIKE ?"
+            params.append(f"%{keyword}%")
+
+        sql += " ORDER BY t.created_at DESC LIMIT ?"
+        params.append(limit)
+
+        rows = self.conn.execute(sql, params).fetchall()
+
+        results = []
+        for r in rows:
+            d = dict(r)
+            session_title = d.pop("session_title", "")
+            results.append((Turn(**d), session_title))
+
+        return results
+
     # ── Memories ────────────────────────────────────────────────────────────
 
     def add_memory(

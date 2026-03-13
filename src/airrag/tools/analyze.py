@@ -34,8 +34,10 @@ def create_analyze_tool(
         collection: str | None = None,
         **kwargs,
     ) -> str:
+        # Semantic expansion in async layer (safe for shared httpx client)
+        sem_variants = await pipeline.expand_semantic(query)
         # Retrieve relevant data (more chunks for analysis)
-        results = await asyncio.to_thread(pipeline.search, query, 10, collection)
+        results = await asyncio.to_thread(pipeline.search, query, 10, collection, sem_variants)
 
         if "No relevant information" in results:
             return results

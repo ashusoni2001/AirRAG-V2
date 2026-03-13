@@ -84,7 +84,7 @@ class RetrieverConfig:
     bm25_top_k: int = 50
     dense_top_k: int = 50
     rrf_k: int = 60
-    rerank_top_k: int = 15
+    rerank_top_k: int = 30
     final_top_k: int = 5
     min_relevance_score: float = 0.1
 

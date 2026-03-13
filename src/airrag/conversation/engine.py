@@ -117,6 +117,9 @@ class ConversationEngine:
             session = self._state_store.create_session(user_id)
             session_id = session.session_id
 
+        # Store user_id for tool context injection (e.g. memory_recall)
+        self._current_user_id = user_id
+
         # Save user turn
         self._state_store.add_turn(session_id, "user", user_message)
 
@@ -247,6 +250,7 @@ class ConversationEngine:
             session = self._state_store.create_session(user_id)
             session_id = session.session_id
 
+        self._current_user_id = user_id
         self._state_store.add_turn(session_id, "user", user_message)
 
         # Retrieve relevant memories (Phase 3)
@@ -401,7 +405,11 @@ class ConversationEngine:
 
         try:
             t0 = time.perf_counter()
-            result = await tool.handler(**tool_call.arguments)
+            # Inject context kwargs (e.g. _user_id) so tools can access per-request state
+            kwargs = dict(tool_call.arguments)
+            if hasattr(self, "_current_user_id"):
+                kwargs["_user_id"] = self._current_user_id
+            result = await tool.handler(**kwargs)
             elapsed = time.perf_counter() - t0
             result_str = str(result)
             log.info(
