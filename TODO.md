@@ -2,86 +2,124 @@
 
 **Created:** 2026-03-13 | **Updated:** 2026-03-13
 **Test suite:** 155/155 unit tests passing
-**Completed fixes:** 37
+**Completed fixes:** 40 (38 fixes + 2 features)
 
 ---
 
-## TIER 0 — CRITICAL (Ship-blocking) — ALL DONE
+## P0 — Immediate (10 min)
 
 | # | Item | Status |
 |---|------|--------|
-| T0.1 | Add `.gitignore` | DONE |
-| T0.2 | Rotate Anthropic API key | MANUAL — user must rotate in Anthropic dashboard |
-| T0.3 | Wire `ctx.shutdown()` to FastAPI lifespan | DONE |
-| T0.4 | Global exception handler on FastAPI app | DONE |
-| T0.5 | `rerank_top_k` 15 → 30 | DONE |
+| P0.1 | Revoke Anthropic API key + `git rm --cached .env` | TODO — manual |
+| P0.2 | Remove 97 `.pyc` files from git tracking | TODO |
 
 ---
 
-## TIER 1 — HIGH — MOSTLY DONE
+## P1 — Manual Format Testing
 
-| # | Item | Status | Notes |
-|---|------|--------|-------|
-| T1.1 | Kill broken keyword stemmer, enable semantic expansion | SKIPPED | Stemmer is additive (low risk). Semantic default adds LLM dependency to every search — not worth the regression risk |
-| T1.2 | Prepend chapter/source metadata to chunk text | DEFERRED | Requires reindex — batch with other reindex items |
-| T1.3 | Add missing CRUD endpoints | DONE | `DELETE /documents/{id}`, `DELETE /memories/{id}` |
-| T1.4 | Fix memory tool hardcoded `"default_user"` | DONE | Engine now injects `_user_id` into tool kwargs |
-| T1.4b | Cross-session conversation history tool | DONE | `conversation_history` tool — searches turns across all sessions per user |
-| T1.5 | Add input validation on API models | DONE | Literal enum on provider, min/max length on message, max_length on IDs |
-| T1.6 | Pin dependency versions | DONE | All deps pinned with `~=` (compatible release) |
-| T1.7 | Post-process Docling chunks to add overlap | DEFERRED | Requires reindex — batch with other reindex items |
+Test all newly supported formats end-to-end through the UI/API:
 
----
-
-## TIER 2 — MEDIUM
-
-| # | Item | Status | Notes |
-|---|------|--------|-------|
-| T2.1 | Table-to-text descriptions at index time | TODO | Requires reindex + LLM calls during indexing |
-| T2.2 | Dockerfile + docker-compose | TODO | Deployment config |
-| T2.3 | Use bge-m3 sparse embeddings for BM25 | TODO | Major pipeline change |
-| T2.4 | Fix semaphore TOCTOU race | DONE | Atomic acquire via `asyncio.wait_for` |
-| T2.5 | Verify bge-m3 query instruction prefix | TODO | Needs testing with/without prefix |
-| T2.6 | API integration tests | TODO | TestClient endpoint tests |
-| T2.7 | Structured JSON logging | TODO | Replace print-style logging |
-| T2.8 | `count_chunks_for_doc` perf fix | DONE | Now uses `count_rows(filter)` |
-| T2.9 | Thread collection param through upload | DONE | Flows from endpoint → indexer → store |
-| T2.10 | Remove dead `shutil` import | DONE | Cleaned up |
+| # | Format Group | Formats | Status |
+|---|-------------|---------|--------|
+| P1.1 | Modern Office | DOCX, PPTX, XLSX | TODO |
+| P1.2 | Legacy Office (LibreOffice) | DOC, PPT, XLS | TODO |
+| P1.3 | OpenDocument (LibreOffice) | ODT, ODS, ODP | TODO |
+| P1.4 | RTF (LibreOffice) | RTF | TODO |
+| P1.5 | Web/Markup | HTML, CSV, MD | TODO |
+| P1.6 | Images (OCR) | PNG, JPG | TODO |
+| P1.7 | Structured | JSON, XML, TXT | TODO |
+| P1.8 | Cross-format RAG query | Mixed results | TODO |
 
 ---
 
-## TIER 3 — ARCHITECTURAL (Bigger lifts, major quality jumps)
+## P2 — bge-m3 Full Capacity (Dense + Sparse + ColBERT)
 
-| # | Item | Area | Effort | Notes |
-|---|------|------|--------|-------|
-| T3.1 | Contextual chunk enrichment at index time | Pipeline | 1 day | LLM-generated context per chunk. Requires reindex |
-| T3.2 | Parent-child chunking | Pipeline | 1 day | Index small, retrieve parent |
-| T3.3 | Query classification / routing | Pipeline | 4 hr | Route by query type |
-| T3.4 | ColBERT-style late interaction | Pipeline | 1 day | bge-m3 token-level interactions |
-| T3.5 | Adaptive/iterative retrieval | Pipeline | 4 hr | Refine query if scores low |
-| T3.6 | Lost-in-the-middle mitigation | Pipeline | 1 hr | Reorder chunks best-first-and-last |
+Switch from sentence-transformers to FlagEmbedding. Store all 3 representations.
+Config/UI switch for retrieval mode. Requires reindex.
 
----
-
-## TIER 4 — CONDITIONAL (Only if metrics still fail)
-
-| # | Item | Notes |
-|---|------|-------|
-| T4.1 | HyDE | Only if Recall@5 still < 0.6 |
-| T4.2 | MMR diversity reranking | Only if multi_chunk weak |
-| T4.3 | Ground truth fix | Deferred per user request |
-| T4.4 | rerank_top_k sweep with eval | After baseline run |
-
----
-
-## Reindex Batching
-
-These items all require re-indexing documents. Do them together:
+Batch with reindex items:
 - T1.2 (metadata in chunk text)
-- T1.7 (Docling overlap)
-- T2.1 (table-to-text)
-- T2.5 (verify bge-m3 prefix)
-- T3.1 (contextual enrichment — if doing Tier 3 same sprint)
+- T2.1 (table-to-text descriptions)
+- T2.5 (query instruction prefix verification)
+
+---
+
+## P3 — Security Hardening
+
+| # | Item | Status |
+|---|------|--------|
+| P3.1 | WebSocket auth bypass (API key check) | TODO |
+| P3.2 | WebSocket semaphore + message length validation | TODO |
+| P3.3 | User authorization (session/memory ownership) | TODO |
+| P3.4 | `chat_stream()` timeout | TODO |
+| P3.5 | Ollama httpx client shutdown | TODO |
+| P3.6 | LIKE query injection fix in conversation_history | TODO |
+
+---
+
+## P4 — Reliability Fixes
+
+| # | Item | Status |
+|---|------|--------|
+| P4.1 | Parser VRAM cleanup between documents | TODO |
+| P4.2 | Atomic indexing (rollback on partial failure) | TODO |
+| P4.3 | SQLite `busy_timeout` | TODO |
+| P4.4 | Background task tracking + shutdown cancellation | TODO |
+| P4.5 | OOM retry escalation (embedder + reranker) | TODO |
+| P4.6 | Cache TTL | TODO |
+| P4.7 | Multi-statement transaction safety in state_store | TODO |
+
+---
+
+## P5 — Deployment Infrastructure
+
+| # | Item | Status |
+|---|------|--------|
+| P5.1 | Delete `requirements.txt` (single source in pyproject.toml) | TODO |
+| P5.2 | Generate lock file | TODO |
+| P5.3 | Dockerfile + docker-compose | TODO |
+| P5.4 | CI/CD pipeline | TODO |
+
+---
+
+## Conditional (Only if metrics warrant)
+
+| # | Item | Trigger |
+|---|------|---------|
+| T4.1 | HyDE | Only if Recall@5 < 0.6 after bge-m3 upgrade |
+| T4.2 | MMR diversity reranking | Only if multi_chunk weak |
+
+---
+
+## Architectural (Tier 3, after bge-m3)
+
+| # | Item | Area |
+|---|------|------|
+| T3.1 | Contextual chunk enrichment | Pipeline |
+| T3.2 | Parent-child chunking | Pipeline |
+| T3.3 | Query classification/routing | Pipeline |
+| T3.5 | Adaptive/iterative retrieval | Pipeline |
+| T3.6 | Lost-in-the-middle mitigation | Pipeline |
+
+---
+
+## Completed (Prior Tiers)
+
+### Tier 0 — Critical (ALL DONE)
+T0.1 .gitignore, T0.3 lifespan, T0.4 exception handler, T0.5 rerank_top_k 30
+
+### Tier 1 — High (DONE except reindex items)
+T1.3 CRUD endpoints, T1.4 user_id injection, T1.4b conversation_history tool,
+T1.5 input validation, T1.6 pinned deps
+- SKIPPED: T1.1 (stemmer low risk), DEFERRED: T1.2/T1.7 (require reindex)
+
+### Tier 2 — Medium (Quick fixes DONE)
+T2.4 semaphore TOCTOU, T2.8 count_chunks perf, T2.9 collection param, T2.10 dead import
+
+### Session 17 Fixes
+OLL.1 Ollama native /api/chat, OLL.2 asyncio.run() httpx corruption,
+FMT.1 Docling format wiring (VTT, BMP/GIF/WebP), FMT.2 Audio/Video ASR,
+FMT.3 Legacy Office via LibreOffice
 
 ---
 
@@ -97,5 +135,5 @@ These items all require re-indexing documents. Do them together:
 
 | Issue | Status | Notes |
 |-------|--------|-------|
-| Ollama pipeline broken | OPEN | Needs debugging — discovered 2026-03-13 |
+| Ollama pipeline | FIXED | Switched to native `/api/chat` (Session 17) |
 | UI streaming | REVERTED | Generator approach caused display issues in Gradio 6.8.0 |

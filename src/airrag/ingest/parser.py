@@ -7,11 +7,16 @@ Supports four parser backends selectable by the user:
   - "marker": Marker (GPU-accelerated, Surya OCR, tables, equations)
 
 Non-PDF formats always route through structured parsers or Docling.
+Legacy Office formats (DOC, PPT, XLS, RTF, ODT/ODS/ODP) are converted to
+modern equivalents via LibreOffice before parsing.
 """
 
 from __future__ import annotations
 
 import logging
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 from typing import Iterator
 
@@ -21,6 +26,99 @@ log = logging.getLogger(__name__)
 
 # Threshold for auto mode: if >15% of sampled pages have tables/images, use Docling
 _COMPLEX_THRESHOLD = 0.15
+
+# Legacy formats that need LibreOffice conversion before Docling can parse them
+_LIBREOFFICE_CONVERSIONS: dict[str, str] = {
+    # Legacy Office → modern Office
+    ".doc": "docx",
+    ".ppt": "pptx",
+    ".xls": "xlsx",
+    # OpenDocument → modern Office
+    ".odt": "docx",
+    ".ods": "xlsx",
+    ".odp": "pptx",
+    # Rich Text → DOCX
+    ".rtf": "docx",
+}
+
+
+def _find_libreoffice() -> str | None:
+    """Find LibreOffice executable on the system."""
+    # Check PATH first
+    for name in ("libreoffice", "soffice"):
+        if shutil.which(name):
+            return name
+
+    # Common Windows install paths
+    import platform
+    if platform.system() == "Windows":
+        for prog_dir in ("Program Files", "Program Files (x86)"):
+            soffice = Path(f"C:/{prog_dir}/LibreOffice/program/soffice.exe")
+            if soffice.exists():
+                return str(soffice)
+
+    return None
+
+
+def _convert_with_libreoffice(path: Path, target_format: str) -> Path:
+    """Convert a legacy document to a modern format using LibreOffice CLI.
+
+    Args:
+        path: Path to the input file (e.g., .doc, .ppt, .xls).
+        target_format: Target format string (e.g., "docx", "pptx", "xlsx").
+
+    Returns:
+        Path to the converted file in a temporary directory.
+
+    Raises:
+        RuntimeError: If LibreOffice is not installed or conversion fails.
+    """
+    lo_bin = _find_libreoffice()
+    if not lo_bin:
+        raise RuntimeError(
+            f"LibreOffice is required to parse {path.suffix} files. "
+            "Install from https://www.libreoffice.org/download/ "
+            "and ensure 'soffice' is on PATH."
+        )
+
+    outdir = tempfile.mkdtemp(prefix="airrag_convert_")
+    cmd = [
+        lo_bin,
+        "--headless",
+        "--convert-to", target_format,
+        "--outdir", outdir,
+        str(path),
+    ]
+
+    log.info(f"Converting {path.name} to .{target_format} via LibreOffice...")
+    try:
+        result = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=120,
+        )
+        if result.returncode != 0:
+            stderr = result.stderr.strip()[:200]
+            raise RuntimeError(
+                f"LibreOffice conversion failed (exit {result.returncode}): {stderr}"
+            )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(
+            f"LibreOffice conversion timed out after 120s for {path.name}"
+        )
+
+    # Find the converted file
+    expected_name = path.stem + "." + target_format
+    converted = Path(outdir) / expected_name
+    if not converted.exists():
+        # LibreOffice may use slightly different naming — find any matching file
+        candidates = list(Path(outdir).glob(f"*.{target_format}"))
+        if not candidates:
+            raise RuntimeError(
+                f"LibreOffice conversion produced no output for {path.name}"
+            )
+        converted = candidates[0]
+
+    log.info(f"Converted {path.name} → {converted.name}")
+    return converted
 
 
 def _pdf_needs_docling(path: Path) -> bool:
@@ -115,7 +213,22 @@ def parse_document(
         yield from STRUCTURED_PARSERS[suffix](path)
         return
 
-    # 2. PDFs: route based on backend choice
+    # 2. Legacy formats: convert to modern equivalents via LibreOffice, then re-enter
+    if suffix in _LIBREOFFICE_CONVERSIONS:
+        target_fmt = _LIBREOFFICE_CONVERSIONS[suffix]
+        converted = _convert_with_libreoffice(path, target_fmt)
+        try:
+            yield from parse_document(converted, backend=backend, quality=quality)
+        finally:
+            # Clean up temp file and directory
+            try:
+                converted.unlink(missing_ok=True)
+                converted.parent.rmdir()
+            except OSError:
+                pass
+        return
+
+    # 3. PDFs: route based on backend choice
     if suffix == ".pdf":
         if backend == "pdfplumber":
             yield from _parse_pdf_pdfplumber(path)
@@ -162,7 +275,7 @@ def parse_document(
         yield from _parse_pdf_pdfplumber(path)
         return
 
-    # 3. Non-PDF formats: Docling for rich documents (backend choice doesn't apply)
+    # 4. Non-PDF formats: Docling for rich documents (backend choice doesn't apply)
     try:
         from airrag.ingest.parsers.docling_parser import is_docling_supported, parse_docling
 
@@ -175,7 +288,7 @@ def parse_document(
     except Exception as e:
         log.warning(f"Docling failed for {path.name}: {e}, trying legacy parser")
 
-    # 4. Legacy fallback
+    # 5. Legacy fallback
     if suffix in (".docx", ".doc"):
         from airrag.ingest.parsers.docx_parser import parse_docx
         yield from parse_docx(path)
@@ -186,7 +299,10 @@ def parse_document(
         raise ValueError(
             f"Unsupported file type: {suffix}. "
             f"Supported: PDF, DOCX, PPTX, XLSX, CSV, HTML, MD, TXT, "
-            f"PNG/JPG/TIFF, JSON, XML, SQL, INI, YAML, LOG"
+            f"DOC, PPT, XLS, RTF, ODT, ODS, ODP, "
+            f"PNG/JPG/TIFF/BMP/GIF/WebP, VTT, LaTeX, AsciiDoc, "
+            f"WAV/MP3/M4A/AAC/OGG/FLAC, MP4/AVI/MOV/MKV, "
+            f"JSON, XML, SQL, INI, YAML, LOG"
         )
 
 

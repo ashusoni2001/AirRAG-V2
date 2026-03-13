@@ -1,6 +1,6 @@
 """Universal document parser using IBM Docling.
 
-Supports: PDF, DOCX, PPTX, XLSX, HTML, CSV, Markdown, images, AsciiDoc, LaTeX.
+Supports: PDF, DOCX, PPTX, XLSX, HTML, CSV, Markdown, images, AsciiDoc, LaTeX, VTT.
 Extracts structured elements: text, headings, tables, code, formulas, lists.
 Tables are preserved as Markdown format for LLM consumption.
 
@@ -42,6 +42,19 @@ _EXT_TO_FORMAT: dict[str, str] = {
     ".bmp": "IMAGE",
     ".gif": "IMAGE",
     ".webp": "IMAGE",
+    ".vtt": "VTT",
+    # Audio formats (requires docling[asr] extra + ffmpeg)
+    ".wav": "AUDIO",
+    ".mp3": "AUDIO",
+    ".m4a": "AUDIO",
+    ".aac": "AUDIO",
+    ".ogg": "AUDIO",
+    ".flac": "AUDIO",
+    # Video formats (audio track extracted via ffmpeg, then ASR)
+    ".mp4": "AUDIO",
+    ".avi": "AUDIO",
+    ".mov": "AUDIO",
+    ".mkv": "AUDIO",
     # Note: .xml and .json are handled by structured parsers instead
     # Docling's XML/JSON are specialized formats (JATS, Docling-native)
 }
@@ -170,6 +183,85 @@ def _get_converter(quality: str = "standard"):
     return converter
 
 
+# Audio/video extensions that need the ASR pipeline
+_AUDIO_EXTENSIONS = frozenset({
+    ".wav", ".mp3", ".m4a", ".aac", ".ogg", ".flac",
+    ".mp4", ".avi", ".mov", ".mkv",
+})
+
+
+def _get_audio_converter():
+    """Create a Docling DocumentConverter configured for audio/video ASR.
+
+    Requires: pip install "docling[asr]" + ffmpeg on PATH.
+    Uses Whisper for speech-to-text transcription.
+    """
+    from docling.datamodel.base_models import InputFormat
+    from docling.document_converter import DocumentConverter
+
+    try:
+        from docling.datamodel.pipeline_options import AudioPipelineOptions
+        from docling.document_converter import AudioFormatOption
+    except ImportError:
+        raise ImportError(
+            "Audio/video support requires the ASR extra. "
+            "Install with: pip install \"docling[asr]\"\n"
+            "Also ensure ffmpeg is on PATH for non-WAV formats."
+        )
+
+    import shutil
+    if not shutil.which("ffmpeg"):
+        log.warning(
+            "ffmpeg not found on PATH. Audio conversion may fail "
+            "for non-WAV formats (MP3, M4A, MP4, etc.). "
+            "Install ffmpeg: https://ffmpeg.org/download.html"
+        )
+
+    audio_opts = AudioPipelineOptions()
+
+    converter = DocumentConverter(
+        format_options={
+            InputFormat.AUDIO: AudioFormatOption(
+                pipeline_options=audio_opts,
+            ),
+        }
+    )
+    return converter
+
+
+def _parse_audio(path: Path) -> Iterator[ParsedPage]:
+    """Parse audio/video files via Docling ASR (Whisper transcription).
+
+    Transcription is split into segments of ~200 lines each, yielded as
+    sequential "pages" for consistent downstream chunking.
+    """
+    import time as _time
+
+    log.info(f"Docling ASR: transcribing {path.name}...")
+    converter = _get_audio_converter()
+    t0 = _time.perf_counter()
+    result = converter.convert(str(path))
+    elapsed = _time.perf_counter() - t0
+    log.info(f"Docling ASR: transcription complete in {elapsed:.1f}s")
+
+    doc = result.document
+    full_text = doc.export_to_text()
+
+    if not full_text.strip():
+        log.warning(f"Docling ASR: no text transcribed from {path.name}")
+        return
+
+    # Split transcription into pages of ~200 lines for consistent chunking
+    lines = full_text.split("\n")
+    lines_per_page = 200
+    page_no = 1
+    for i in range(0, len(lines), lines_per_page):
+        page_text = "\n".join(lines[i:i + lines_per_page])
+        if page_text.strip():
+            yield ParsedPage(page_number=page_no, text=page_text)
+            page_no += 1
+
+
 def parse_docling(path: Path, quality: str = "standard") -> Iterator[ParsedPage]:
     """Parse any supported document using Docling.
 
@@ -192,6 +284,11 @@ def parse_docling(path: Path, quality: str = "standard") -> Iterator[ParsedPage]
             f"Unsupported file type: {suffix}. "
             f"Supported: {sorted(SUPPORTED_EXTENSIONS)}"
         )
+
+    # Route audio/video to dedicated ASR pipeline
+    if suffix in _AUDIO_EXTENSIONS:
+        yield from _parse_audio(path)
+        return
 
     log.info(f"Docling parsing {path.name} (quality={quality})")
     converter = _get_converter(quality)
@@ -331,8 +428,14 @@ def convert_docling(path: Path, quality: str = "standard"):
             f"Supported: {sorted(SUPPORTED_EXTENSIONS)}"
         )
 
-    log.info(f"Docling converting {path.name} (quality={quality})")
-    converter = _get_converter(quality)
+    # Audio/video uses dedicated ASR converter
+    if suffix in _AUDIO_EXTENSIONS:
+        log.info(f"Docling ASR converting {path.name}")
+        converter = _get_audio_converter()
+    else:
+        log.info(f"Docling converting {path.name} (quality={quality})")
+        converter = _get_converter(quality)
+
     t_convert = time.perf_counter()
     result = converter.convert(str(path))
     elapsed = time.perf_counter() - t_convert

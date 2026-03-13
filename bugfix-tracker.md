@@ -5,7 +5,7 @@
 
 ---
 
-## Completed Fixes (37 total)
+## Completed Fixes (38 total + 2 features)
 
 ### Session 12 — Architecture Audit (2026-03-11)
 | # | Bug/Feature | File(s) | Severity | Status |
@@ -66,13 +66,20 @@
 | UI.1 | Chatbot copy button (`buttons=["copy"]`) | `ui/app.py` | UI | DONE |
 | UI.2 | Streaming chat handler | `ui/app.py` | UI | REVERTED — caused display issues in Gradio 6.8.0 |
 
+### Session 17 — Ollama Fix + Format Expansion + Production Audit (2026-03-13)
+| # | Bug/Feature | File(s) | Severity | Status |
+|---|-------------|---------|----------|--------|
+| OLL.1 | Ollama pipeline: switched to native `/api/chat` | `client.py` | Critical | DONE |
+| OLL.2 | `asyncio.run()` in rag_search corrupting httpx client | `rag_search.py`, `analyze.py` | Critical | DONE |
+| FMT.1 | Wired up Docling's unused formats (VTT, BMP/GIF/WebP) | `docling_parser.py`, `server.py`, `indexer.py`, `ui/app.py` | Feature | DONE |
+| FMT.2 | Audio/Video support via Docling ASR pipeline | `docling_parser.py`, `parser.py`, all extension lists | Feature | DONE (needs `docling[asr]` + ffmpeg) |
+| FMT.3 | Legacy Office support via LibreOffice conversion | `parser.py`, all extension lists | Feature | DONE (LibreOffice found on system) |
+
 ---
 
 ## Open Issues
 
-| # | Issue | Notes |
-|---|-------|-------|
-| OLL.1 | Ollama pipeline broken | Discovered 2026-03-13, needs debugging |
+*None from previous sessions — all resolved.*
 
 ---
 
@@ -96,24 +103,58 @@
 
 ---
 
-## Remaining Work
+## Remaining Work (Prioritized)
 
-### Next Major: bge-m3 Full Capacity (Dense + Sparse + ColBERT)
+### P0 — Immediate (10 min)
+- [ ] Revoke Anthropic API key + `git rm --cached .env`
+- [ ] Remove 97 `.pyc` files from git tracking
+
+### P1 — Manual Format Testing
+Test all newly supported formats end-to-end through the UI/API:
+- [ ] Modern Office: DOCX, PPTX, XLSX
+- [ ] Legacy Office: DOC, PPT, XLS (via LibreOffice)
+- [ ] OpenDocument: ODT, ODS, ODP (via LibreOffice)
+- [ ] RTF (via LibreOffice)
+- [ ] Web/Markup: HTML, CSV, MD
+- [ ] Images: PNG, JPG (OCR)
+- [ ] Structured: JSON, XML, TXT
+- [ ] Cross-format RAG query
+
+### P2 — bge-m3 Full Capacity (Dense + Sparse + ColBERT)
 Switch from sentence-transformers to FlagEmbedding. Store all 3 representations.
 Config/UI switch for retrieval mode. Requires reindex.
+Batch with: T1.2 (metadata in chunks), T2.1 (table-to-text), T2.5 (query prefix).
 
-### Deferred (Batch with Reindex)
-- T1.2: Metadata in chunk text
-- T1.7: Docling chunk overlap
-- T2.1: Table-to-text descriptions
-- T2.5: Verify bge-m3 query prefix
+### P3 — Security Hardening
+- [ ] WebSocket auth bypass (API key check)
+- [ ] WebSocket semaphore + message length validation
+- [ ] User authorization (session/memory ownership)
+- [ ] `chat_stream()` timeout
+- [ ] Ollama httpx client shutdown
+- [ ] LIKE query injection fix in conversation_history
 
-### Not Urgent
-- T2.2: Dockerfile + docker-compose
-- T2.6: API integration tests
-- T2.7: Structured JSON logging
-- T3.1-T3.6: Architectural improvements (contextual enrichment, parent-child, query routing, etc.)
+### P4 — Reliability Fixes
+- [ ] Parser VRAM cleanup between documents
+- [ ] Atomic indexing (rollback on partial failure)
+- [ ] SQLite `busy_timeout`
+- [ ] Background task tracking + shutdown cancellation
+- [ ] OOM retry escalation (embedder + reranker)
+- [ ] Cache TTL
+- [ ] Multi-statement transaction safety in state_store
+
+### P5 — Deployment Infrastructure
+- [ ] Delete `requirements.txt` (single source in pyproject.toml)
+- [ ] Generate lock file
+- [ ] Dockerfile + docker-compose
+- [ ] CI/CD pipeline
 
 ### Conditional
 - T4.1: HyDE — only if Recall@5 < 0.6 after bge-m3 upgrade
 - T4.2: MMR diversity — only if multi_chunk weak
+
+### Architectural (Tier 3, after bge-m3)
+- T3.1: Contextual chunk enrichment
+- T3.2: Parent-child chunking
+- T3.3: Query classification/routing
+- T3.5: Adaptive/iterative retrieval
+- T3.6: Lost-in-the-middle mitigation

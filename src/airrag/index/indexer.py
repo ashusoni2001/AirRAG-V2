@@ -188,8 +188,14 @@ class Indexer:
         self, dir_path: Path, extensions: tuple[str, ...] = (
             ".pdf", ".docx", ".pptx", ".xlsx", ".csv",
             ".html", ".htm", ".md", ".txt",
-            ".png", ".jpg", ".jpeg", ".tiff",
+            ".png", ".jpg", ".jpeg", ".tiff", ".tif",
+            ".bmp", ".gif", ".webp",
             ".tex", ".adoc", ".xml", ".json",
+            ".vtt",
+            ".wav", ".mp3", ".m4a", ".aac", ".ogg", ".flac",
+            ".mp4", ".avi", ".mov", ".mkv",
+            ".doc", ".ppt", ".xls", ".rtf",
+            ".odt", ".ods", ".odp",
         ),
         max_workers: int = 4,
     ) -> list[Document]:

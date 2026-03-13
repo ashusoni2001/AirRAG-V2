@@ -638,8 +638,14 @@ def build_ui() -> gr.Blocks:
                     file_types=[
                         ".pdf", ".docx", ".pptx", ".xlsx", ".csv",
                         ".html", ".htm", ".md", ".txt",
-                        ".png", ".jpg", ".jpeg", ".tiff", ".bmp",
+                        ".png", ".jpg", ".jpeg", ".tiff", ".tif",
+                        ".bmp", ".gif", ".webp",
                         ".tex", ".adoc", ".xml", ".json",
+                        ".vtt",
+                        ".wav", ".mp3", ".m4a", ".aac", ".ogg", ".flac",
+                        ".mp4", ".avi", ".mov", ".mkv",
+                        ".doc", ".ppt", ".xls", ".rtf",
+                        ".odt", ".ods", ".odp",
                     ],
                     type="filepath",
                 )

@@ -159,7 +159,15 @@ ALLOWED_EXTENSIONS = {
     ".pdf", ".docx", ".pptx", ".xlsx", ".csv",
     ".html", ".htm", ".md", ".txt",
     ".png", ".jpg", ".jpeg", ".tiff", ".tif",
+    ".bmp", ".gif", ".webp",
     ".tex", ".adoc", ".xml", ".json",
+    ".vtt",
+    # Audio/video (requires docling[asr] + ffmpeg)
+    ".wav", ".mp3", ".m4a", ".aac", ".ogg", ".flac",
+    ".mp4", ".avi", ".mov", ".mkv",
+    # Legacy formats (converted via LibreOffice)
+    ".doc", ".ppt", ".xls", ".rtf",
+    ".odt", ".ods", ".odp",
 }
 
 WS_RECEIVE_TIMEOUT = 300  # seconds — close idle WebSocket after 5 minutes
