@@ -81,10 +81,20 @@ current_user_id: str = "default_user"
 # ── Initialization ───────────────────────────────────────────────────────
 
 
-def sync_initialize(provider: str) -> str:
-    """Initialize the system with the given provider."""
+def sync_initialize(provider: str, pipeline_mode: str = "Base (Dense + BM25)") -> str:
+    """Initialize the system with the given provider and pipeline mode."""
     try:
         config_path = Path(__file__).parent.parent / "airrag.toml"
+
+        # Set bgem3 enabled based on UI selection BEFORE initialize
+        # Load config first so we can set the flag
+        from airrag.config import AirRAGConfig
+        if config_path.exists():
+            ctx.config = AirRAGConfig.from_toml(config_path)
+        else:
+            ctx.config = AirRAGConfig.default()
+        ctx.config.bgem3.enabled = (pipeline_mode == "Full (Dense + Sparse + ColBERT)")
+
         status = _run_async(ctx.initialize(provider, config_path))
         return status
     except Exception as e:
@@ -136,9 +146,22 @@ def upload_document(
         if file_path.stat().st_size == 0:
             return "Error: File is empty (0 bytes)."
 
+        # Index with base pipeline (always — for documents table + base chunks)
         doc = ctx.indexer.index_document(
             file_path, parser_backend=backend, parser_quality=quality,
         )
+
+        pipeline_label = "Base"
+
+        # If BGEM3 is enabled, also index with the full pipeline
+        # (reads chunks from base store — no re-parsing)
+        if ctx.config and ctx.config.bgem3.enabled and ctx._bgem3_store and ctx._bgem3_embedder:
+            try:
+                _index_bgem3(doc.id, doc.filename)
+                pipeline_label = "Base + BGEM3"
+            except Exception as e:
+                log.error(f"BGEM3 indexing failed (base succeeded): {e}", exc_info=True)
+                pipeline_label = "Base only (BGEM3 failed)"
 
         if doc.num_chunks == 0:
             return (
@@ -148,15 +171,107 @@ def upload_document(
 
         return (
             f"Indexed: {doc.filename}\n"
-            f"  Parser: {parser_backend} | Quality: {parser_quality} | "
-            f"Type: {doc.file_type} | Pages: {doc.num_pages} | "
-            f"Chunks: {doc.num_chunks} | Size: {doc.size_bytes:,} bytes"
+            f"  Pipeline: {pipeline_label} | Parser: {parser_backend} | "
+            f"Quality: {parser_quality} | Type: {doc.file_type} | "
+            f"Pages: {doc.num_pages} | Chunks: {doc.num_chunks} | "
+            f"Size: {doc.size_bytes:,} bytes"
         )
     except ValueError as e:
         return f"Unsupported file: {str(e)}"
     except Exception as e:
         log.error(f"Upload failed: {e}", exc_info=True)
         return f"Error: {type(e).__name__}: {str(e)}"
+
+
+def _index_bgem3(doc_id: int, doc_filename: str) -> None:
+    """Index a document into the BGEM3 store using chunks from the base store.
+
+    Reads already-parsed chunks from the base KnowledgeStore (no re-parsing),
+    then embeds with BGEM3Embedder and stores in the BGEM3Store.
+    Cleans up on failure to avoid zombie state.
+    """
+    embedder = ctx._bgem3_embedder
+    store = ctx._bgem3_store
+    base_store = ctx.knowledge_store
+
+    # Check if already indexed in BGEM3 store
+    existing_count = store.count_chunks_for_doc(doc_id)
+    if existing_count > 0:
+        log.info(f"Document {doc_id} already has {existing_count} chunks in BGEM3 store")
+        return
+
+    # Read chunks from base store (already parsed, no re-parsing)
+    base_table = base_store._chunks_table
+    if base_table is None:
+        log.warning(f"BGEM3: Base store has no chunks table, skipping {doc_filename}")
+        return
+
+    from airrag.types import Chunk
+    try:
+        rows = (
+            base_table.search()
+            .where(f"doc_id = {int(doc_id)}")
+            .select(["chunk_id", "text", "source", "char_offset", "page_number", "chapter", "chunk_type", "collection"])
+            .limit(None)
+            .to_list()
+        )
+    except Exception as e:
+        log.error(f"BGEM3: Failed to read base chunks for doc {doc_id}: {e}")
+        return
+
+    if not rows:
+        log.warning(f"BGEM3: No chunks in base store for doc {doc_id}")
+        return
+
+    # Use the collection from the first chunk (all chunks in a doc share the same collection)
+    collection = rows[0].get("collection", "default")
+
+    chunks = [
+        Chunk(
+            id=0, text=r["text"], source=r["source"],
+            char_offset=r["char_offset"], page_number=r["page_number"],
+            chapter=r["chapter"], chunk_type=r["chunk_type"],
+        )
+        for r in rows
+    ]
+
+    # Insert chunk IDs into BGEM3 store
+    chunk_ids = store.insert_chunks(doc_id, chunks, collection=collection)
+
+    # Embed with BGEM3 (dense + sparse + ColBERT in one pass)
+    # Cleanup on failure to avoid zombie pending chunks
+    try:
+        batch_size = 64
+        texts = [c.text for c in chunks]
+        for batch_start in range(0, len(texts), batch_size):
+            batch_end = min(batch_start + batch_size, len(texts))
+            batch_texts = texts[batch_start:batch_end]
+            batch_ids = chunk_ids[batch_start:batch_end]
+
+            output = embedder.encode_documents(batch_texts)
+
+            store.insert_embeddings(
+                chunk_ids=batch_ids,
+                dense_embeddings=output.dense,
+                sparse_weights_list=output.sparse,
+                colbert_vecs_list=output.colbert,
+            )
+    except Exception as e:
+        log.error(
+            f"BGEM3 embedding failed for {doc_filename}: {e}. "
+            f"Cleaning up partial data."
+        )
+        store.delete_doc_chunks(doc_id)
+        raise
+
+    # Build FTS index for fallback
+    store.create_fts_index()
+
+    m3_count = store.count_chunks()
+    log.info(
+        f"BGEM3 indexed {doc_filename}: {len(chunks)} chunks "
+        f"(total in m3 store: {m3_count})"
+    )
 
 
 def get_doc_list() -> str:
@@ -628,8 +743,16 @@ def build_ui() -> gr.Blocks:
                     value="openai",
                     label="LLM Provider",
                 )
+                pipeline_radio = gr.Radio(
+                    choices=[
+                        "Base (Dense + BM25)",
+                        "Full (Dense + Sparse + ColBERT)",
+                    ],
+                    value="Base (Dense + BM25)",
+                    label="Retrieval Pipeline",
+                )
                 init_btn = gr.Button("Initialize", variant="primary")
-                status_box = gr.Textbox(label="Status", interactive=False, lines=4)
+                status_box = gr.Textbox(label="Status", interactive=False, lines=5)
 
                 gr.Markdown("---")
                 gr.Markdown("### Documents")
@@ -727,7 +850,7 @@ def build_ui() -> gr.Blocks:
 
         # ── Event handlers ─────────────────────────────────────────────
 
-        init_btn.click(fn=sync_initialize, inputs=[provider_dropdown], outputs=[status_box]).then(
+        init_btn.click(fn=sync_initialize, inputs=[provider_dropdown, pipeline_radio], outputs=[status_box]).then(
             fn=lambda: get_doc_list(), outputs=[doc_list_display]
         ).then(
             fn=lambda: get_session_list(), outputs=[session_list_display]

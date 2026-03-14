@@ -33,6 +33,11 @@ class ApplicationContext:
         self.memory_manager = None  # MemoryManager
         self._initialized = False
         self._rag_pipeline = None  # Shared RAGSearchPipeline
+        # BGEM3 full-capacity pipeline (separate flow)
+        self._bgem3_store = None  # BGEM3Store
+        self._bgem3_embedder = None  # BGEM3Embedder
+        self._bgem3_indexer = None  # Indexer (uses BGEM3 embedder+store)
+        self._bgem3_rag_pipeline = None  # BGEM3RAGSearchPipeline
 
     @property
     def initialized(self) -> bool:
@@ -56,11 +61,13 @@ class ApplicationContext:
         from airrag.tools.memory_recall import create_memory_recall_tool
         from airrag.tools.rag_search import RAGSearchPipeline, create_rag_search_tool
 
-        # Load config
-        if config_path and config_path.exists():
-            self.config = AirRAGConfig.from_toml(config_path)
-        elif self.config is None:
-            self.config = AirRAGConfig.default()
+        # Load config — but don't overwrite if already set by caller
+        # (e.g., UI sets bgem3.enabled before calling initialize)
+        if self.config is None:
+            if config_path and config_path.exists():
+                self.config = AirRAGConfig.from_toml(config_path)
+            else:
+                self.config = AirRAGConfig.default()
 
         self.config.llm.provider = provider
 
@@ -87,14 +94,30 @@ class ApplicationContext:
         # Conversation engine
         self.engine = ConversationEngine(self.config, self.llm_client, self.state_store)
 
-        # Knowledge pipeline — heavy resources, create once
+        # Knowledge pipeline — heavy resources, create once.
+        # When bgem3 is enabled, skip loading the base SentenceTransformer embedder
+        # to avoid loading the same bge-m3 model twice on GPU (~2.1GB each).
+        # The base KnowledgeStore + Indexer are still needed for the documents table
+        # and base indexing, but use a CPU-only FastEmbed fallback for the embedder.
         if self.knowledge_store is None:
             self.knowledge_store = KnowledgeStore(self.config.storage.knowledge_db)
-            self.embedder = create_embedder(
-                model_name=self.config.embedder.model_name,
-                device=self.config.embedder.device,
-                cache_dir=self.config.embedder.cache_dir,
-            )
+
+            if self.config.bgem3.enabled:
+                # BGEM3 mode: use lightweight CPU embedder for base store operations
+                # (memory similarity search, base indexing fallback).
+                # The BGEM3Embedder handles GPU-accelerated encoding.
+                self.embedder = create_embedder(
+                    model_name=self.config.embedder.model_name,
+                    device="cpu",
+                    cache_dir=self.config.embedder.cache_dir,
+                )
+            else:
+                self.embedder = create_embedder(
+                    model_name=self.config.embedder.model_name,
+                    device=self.config.embedder.device,
+                    cache_dir=self.config.embedder.cache_dir,
+                )
+
             self.knowledge_store.connect(embedding_dim=self.embedder.dimension)
             self.indexer = Indexer(self.config, self.knowledge_store, self.embedder)
 
@@ -112,16 +135,19 @@ class ApplicationContext:
         )
         self.engine._memory_manager = self.memory_manager
 
-        # Register tools — shared pipeline (single reranker + optional semantic expansion)
-        self._rag_pipeline = RAGSearchPipeline(
-            self.config, self.knowledge_store, self.embedder, llm=self.llm_client,
-        )
-        rag_tool = create_rag_search_tool(
-            self.config, self.knowledge_store, self.embedder, pipeline=self._rag_pipeline,
-        )
-        analyze_tool = create_analyze_tool(
-            self.config, self.knowledge_store, self.embedder, pipeline=self._rag_pipeline,
-        )
+        # Register tools — select pipeline based on bgem3.enabled
+        if self.config.bgem3.enabled:
+            rag_tool, analyze_tool = self._init_bgem3_pipeline()
+        else:
+            self._rag_pipeline = RAGSearchPipeline(
+                self.config, self.knowledge_store, self.embedder, llm=self.llm_client,
+            )
+            rag_tool = create_rag_search_tool(
+                self.config, self.knowledge_store, self.embedder, pipeline=self._rag_pipeline,
+            )
+            analyze_tool = create_analyze_tool(
+                self.config, self.knowledge_store, self.embedder, pipeline=self._rag_pipeline,
+            )
         memory_tool = create_memory_recall_tool(self.memory_manager, "default_user")
         history_tool = create_conversation_history_tool(self.state_store, "default_user")
         clarify_tool = create_clarify_tool()
@@ -137,23 +163,115 @@ class ApplicationContext:
         # Build status string
         tools_str = ", ".join(t.name for t in self.engine.available_tools) or "none"
         docs = self.knowledge_store.list_documents()
-        chunks = self.knowledge_store.count_chunks()
         mem_count = self.state_store.count_memories("default_user")
 
         log.info(f"Memories: {mem_count} active for user default_user")
 
+        if self.config.bgem3.enabled:
+            bgem3_chunks = self._bgem3_store.count_chunks() if self._bgem3_store else 0
+            pipeline_info = (
+                f"Pipeline: BGE-M3 Full (mode={self.config.bgem3.retrieval_mode}, "
+                f"colbert={self.config.bgem3.colbert_dim}d)"
+            )
+            chunks_info = f"Knowledge base: {len(docs)} docs, {bgem3_chunks} chunks (m3)"
+        else:
+            base_chunks = self.knowledge_store.count_chunks()
+            pipeline_info = "Pipeline: Base (Dense + BM25)"
+            chunks_info = f"Knowledge base: {len(docs)} docs, {base_chunks} chunks"
+
         return (
             f"Provider: {provider} / {self.llm_client.model_id}\n"
             f"{self.llm_client.capabilities.summary()}\n"
+            f"{pipeline_info}\n"
             f"Tools: {tools_str}\n"
-            f"Knowledge base: {len(docs)} docs, {chunks} chunks"
+            f"{chunks_info}"
         )
+
+    def _init_bgem3_pipeline(self):
+        """Initialize the BGE-M3 full-capacity pipeline.
+
+        Creates separate embedder, store, and indexer for the M3 flow.
+        Returns (rag_tool, analyze_tool) for tool registration.
+        """
+        from airrag.index.bgem3_embedder import BGEM3Embedder
+        from airrag.store.bgem3_store import BGEM3Store
+        from airrag.tools.bgem3_rag_search import (
+            BGEM3RAGSearchPipeline,
+            create_bgem3_analyze_tool as _create_bgem3_analyze_tool,
+            create_bgem3_rag_search_tool,
+        )
+
+        cfg = self.config.bgem3
+
+        # Create BGEM3 embedder (separate from base SentenceTransformerEmbedder)
+        if self._bgem3_embedder is None:
+            self._bgem3_embedder = BGEM3Embedder(
+                model_name=self.config.embedder.model_name,
+                colbert_dim=cfg.colbert_dim,
+                use_fp16=cfg.use_fp16,
+                batch_size=cfg.batch_size,
+            )
+
+        # Create BGEM3 store (separate LanceDB table)
+        if self._bgem3_store is None:
+            self._bgem3_store = BGEM3Store(
+                db_path=self.config.storage.knowledge_db,
+                colbert_dim=cfg.colbert_dim,
+            )
+            self._bgem3_store.connect(
+                embedding_dim=self._bgem3_embedder.dimension,
+            )
+
+        # Create BGEM3 indexer (reuses existing Indexer with bgem3 embedder)
+        # Note: The Indexer uses the Embedder protocol (embed_texts/embed_query).
+        # BGEM3Embedder does not conform to this protocol directly — we need
+        # a dedicated BGEM3Indexer. For now, indexing is handled separately
+        # via the UI/API layer which calls bgem3-specific indexing logic.
+
+        # Create BGEM3 RAG pipeline
+        stages = cfg.stages
+        self._bgem3_rag_pipeline = BGEM3RAGSearchPipeline(
+            config=self.config,
+            store=self._bgem3_store,
+            embedder=self._bgem3_embedder,
+            retrieval_mode=cfg.retrieval_mode,
+            stage1_top_k=stages.stage1_top_k,
+            colbert_rerank=stages.colbert_rerank,
+            colbert_top_k=stages.colbert_top_k,
+            crossencoder_rerank=stages.crossencoder_rerank,
+        )
+
+        rag_tool = create_bgem3_rag_search_tool(
+            config=self.config,
+            store=self._bgem3_store,
+            embedder=self._bgem3_embedder,
+            pipeline=self._bgem3_rag_pipeline,
+        )
+
+        # Create analyze_data tool using the BGEM3 pipeline's search
+        analyze_tool = _create_bgem3_analyze_tool(
+            self.config, self._bgem3_rag_pipeline,
+        )
+
+        bgem3_chunks = self._bgem3_store.count_chunks()
+        log.info(
+            f"BGEM3 pipeline initialized: mode={cfg.retrieval_mode}, "
+            f"colbert_dim={cfg.colbert_dim}, chunks={bgem3_chunks}"
+        )
+
+        return rag_tool, analyze_tool
 
     async def shutdown(self) -> None:
         """Clean teardown of all resources."""
         if self.llm_client:
             await self.llm_client.shutdown()
             self.llm_client = None
+        if self._bgem3_store:
+            self._bgem3_store.close()
+            self._bgem3_store = None
+        self._bgem3_embedder = None
+        self._bgem3_indexer = None
+        self._bgem3_rag_pipeline = None
         if self.knowledge_store:
             self.knowledge_store.close()
             self.knowledge_store = None

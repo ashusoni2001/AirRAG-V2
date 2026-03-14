@@ -158,6 +158,28 @@ class StorageConfig:
     state_db: str = "data/state.db"
 
 
+# ── BGE-M3 Full Capacity Config ──────────────────────────────────────────
+
+
+@dataclass
+class BGEM3StagesConfig:
+    stage1_top_k: int = 100  # candidates from dense+sparse
+    colbert_rerank: bool = True  # enable ColBERT MaxSim reranking
+    colbert_top_k: int = 20  # passed to CrossEncoder
+    crossencoder_rerank: bool = True  # enable CrossEncoder final reranking
+    crossencoder_top_k: int = 5  # final output
+
+
+@dataclass
+class BGEM3Config:
+    enabled: bool = False  # when False, use base pipeline
+    colbert_dim: int = 128  # projection dimension (128/256/1024)
+    retrieval_mode: str = "dense+sparse"  # "dense" | "sparse" | "dense+sparse"
+    use_fp16: bool = True
+    batch_size: int = 32
+    stages: BGEM3StagesConfig = field(default_factory=BGEM3StagesConfig)
+
+
 # ── Top-Level Config ──────────────────────────────────────────────────────
 
 
@@ -174,6 +196,7 @@ class AirRAGConfig:
     conversation: ConversationConfig = field(default_factory=ConversationConfig)
     memory: MemoryConfig = field(default_factory=MemoryConfig)
     storage: StorageConfig = field(default_factory=StorageConfig)
+    bgem3: BGEM3Config = field(default_factory=BGEM3Config)
 
     @classmethod
     def from_toml(cls, path: str | Path) -> AirRAGConfig:
@@ -202,6 +225,12 @@ class AirRAGConfig:
         _merge_section(config.cache, data.get("cache", {}))
         _merge_section(config.conversation, data.get("conversation", {}))
         _merge_section(config.memory, data.get("memory", {}))
+
+        # BGEM3 (with nested stages)
+        bgem3_data = data.get("bgem3", {})
+        stages_data = bgem3_data.pop("stages", {})
+        _merge_section(config.bgem3, bgem3_data)
+        _merge_section(config.bgem3.stages, stages_data)
         _merge_section(config.storage, data.get("storage", {}))
 
         return config
@@ -255,6 +284,25 @@ class AirRAGConfig:
         # Conversation invariants
         if self.conversation.max_agent_iterations < 1:
             errors.append(f"conversation.max_agent_iterations must be >= 1, got {self.conversation.max_agent_iterations}")
+
+        # BGEM3 invariants
+        if self.bgem3.enabled:
+            if self.bgem3.retrieval_mode not in ("dense", "sparse", "dense+sparse"):
+                errors.append(
+                    f"bgem3.retrieval_mode must be dense|sparse|dense+sparse, "
+                    f"got '{self.bgem3.retrieval_mode}'"
+                )
+            if self.bgem3.colbert_dim not in (128, 256, 512, 1024):
+                errors.append(
+                    f"bgem3.colbert_dim must be 128|256|512|1024, "
+                    f"got {self.bgem3.colbert_dim}"
+                )
+            s = self.bgem3.stages
+            if s.colbert_top_k > s.stage1_top_k:
+                errors.append(
+                    f"bgem3.stages.colbert_top_k ({s.colbert_top_k}) must be <= "
+                    f"bgem3.stages.stage1_top_k ({s.stage1_top_k})"
+                )
 
         return errors
 

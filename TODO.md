@@ -1,17 +1,19 @@
 # AirRAG-V2: Consolidated TODO
 
-**Created:** 2026-03-13 | **Updated:** 2026-03-13
+**Created:** 2026-03-13 | **Updated:** 2026-03-14
 **Test suite:** 155/155 unit tests passing
 **Completed fixes:** 40 (38 fixes + 2 features)
+**Codebase:** 15,192 lines Python across 45 source files (41 original + 4 new BGEM3)
 
 ---
 
-## P0 — Immediate (10 min)
+## P0 — Immediate
 
 | # | Item | Status |
 |---|------|--------|
 | P0.1 | Revoke Anthropic API key + `git rm --cached .env` | TODO — manual |
 | P0.2 | Remove 97 `.pyc` files from git tracking | TODO |
+| P0.3 | End-to-end test of BGEM3 pipeline (init → index → query → 3-stage retrieval) | TODO |
 
 ---
 
@@ -32,10 +34,15 @@ Test all newly supported formats end-to-end through the UI/API:
 
 ---
 
-## P2 — bge-m3 Full Capacity (Dense + Sparse + ColBERT)
+## P2 — BGEM3 Pipeline Validation & Eval
 
-Switch from sentence-transformers to FlagEmbedding. Store all 3 representations.
-Config/UI switch for retrieval mode. Requires reindex.
+Pipeline code is BUILT (Session 18). Needs end-to-end validation and eval comparison.
+
+| # | Item | Status |
+|---|------|--------|
+| P2.1 | Reindex existing 3 docs with BGEM3 pipeline | TODO |
+| P2.2 | Run eval: Base vs Full pipeline comparison | TODO |
+| P2.3 | Unit tests for BGEM3 pipeline (4 new files, 0 test coverage) | TODO |
 
 Batch with reindex items:
 - T1.2 (metadata in chunk text)
@@ -86,12 +93,12 @@ Batch with reindex items:
 
 | # | Item | Trigger |
 |---|------|---------|
-| T4.1 | HyDE | Only if Recall@5 < 0.6 after bge-m3 upgrade |
+| T4.1 | HyDE | Only if Recall@5 < 0.6 after bge-m3 Full pipeline eval |
 | T4.2 | MMR diversity reranking | Only if multi_chunk weak |
 
 ---
 
-## Architectural (Tier 3, after bge-m3)
+## Architectural (Tier 3, after BGEM3 validated)
 
 | # | Item | Area |
 |---|------|------|
@@ -121,6 +128,10 @@ OLL.1 Ollama native /api/chat, OLL.2 asyncio.run() httpx corruption,
 FMT.1 Docling format wiring (VTT, BMP/GIF/WebP), FMT.2 Audio/Video ASR,
 FMT.3 Legacy Office via LibreOffice
 
+### Session 18 — BGEM3 Full Capacity Pipeline (2026-03-14)
+Built complete parallel pipeline (4 new files, 1,285 lines). Two rounds of self-critique.
+10 real bugs found and fixed. 3 false positives identified and skipped.
+
 ---
 
 ## Metrics Targets (IMMUTABLE)
@@ -131,9 +142,13 @@ FMT.3 Legacy Office via LibreOffice
 | Recall@5 | 0.5000 | >= 0.6 | 0.10 gap |
 | Hit@5 | 0.7946 | >= 0.85 | 0.06 gap |
 
-## Known Issues
+---
+
+## Known Limitations
 
 | Issue | Status | Notes |
 |-------|--------|-------|
 | Ollama pipeline | FIXED | Switched to native `/api/chat` (Session 17) |
 | UI streaming | REVERTED | Generator approach caused display issues in Gradio 6.8.0 |
+| BGEM3 pipeline | BUILT, UNTESTED | Needs end-to-end test on real data (P0.3) |
+| Pipeline switch VRAM | KNOWN | Switching Base↔Full mid-session wastes ~2GB VRAM (both embedders loaded). Restart to clear. |

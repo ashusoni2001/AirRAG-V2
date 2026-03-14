@@ -1,11 +1,11 @@
 # AirRAG-V2: Bug Fix & Task Tracker
 
-**Last updated:** 2026-03-13
+**Last updated:** 2026-03-14
 **Test suite:** 155/155 unit tests passing
 
 ---
 
-## Completed Fixes (38 total + 2 features)
+## Completed Fixes (38 total + 2 features + Session 18 BGEM3)
 
 ### Session 12 — Architecture Audit (2026-03-11)
 | # | Bug/Feature | File(s) | Severity | Status |
@@ -66,7 +66,7 @@
 | UI.1 | Chatbot copy button (`buttons=["copy"]`) | `ui/app.py` | UI | DONE |
 | UI.2 | Streaming chat handler | `ui/app.py` | UI | REVERTED — caused display issues in Gradio 6.8.0 |
 
-### Session 17 — Ollama Fix + Format Expansion + Production Audit (2026-03-13)
+### Session 17 — Ollama Fix + Format Expansion (2026-03-13)
 | # | Bug/Feature | File(s) | Severity | Status |
 |---|-------------|---------|----------|--------|
 | OLL.1 | Ollama pipeline: switched to native `/api/chat` | `client.py` | Critical | DONE |
@@ -75,11 +75,43 @@
 | FMT.2 | Audio/Video support via Docling ASR pipeline | `docling_parser.py`, `parser.py`, all extension lists | Feature | DONE (needs `docling[asr]` + ffmpeg) |
 | FMT.3 | Legacy Office support via LibreOffice conversion | `parser.py`, all extension lists | Feature | DONE (LibreOffice found on system) |
 
----
+### Session 18 — BGEM3 Full Capacity Pipeline (2026-03-14)
 
-## Open Issues
+**New files created (separate flow, zero touch on existing pipeline):**
 
-*None from previous sessions — all resolved.*
+| # | File | Lines | Purpose | Status |
+|---|------|-------|---------|--------|
+| M3.1 | `src/airrag/index/bgem3_embedder.py` | 213 | FlagEmbedding wrapper: dense + sparse + ColBERT 128d | DONE |
+| M3.2 | `src/airrag/store/bgem3_store.py` | 566 | LanceDB `chunks_m3` table + sparse inverted index + ColBERT blobs | DONE |
+| M3.3 | `src/airrag/retrieve/bgem3_retriever.py` | 223 | Three-stage funnel: Dense+Sparse RRF → ColBERT MaxSim → CrossEncoder | DONE |
+| M3.4 | `src/airrag/tools/bgem3_rag_search.py` | 283 | Pipeline wiring + query expansion + analyze tool | DONE |
+
+**Existing files modified (additive only):**
+
+| # | File | Change | Status |
+|---|------|--------|--------|
+| M3.5 | `config.py` | Added `BGEM3Config` + `BGEM3StagesConfig`, TOML loading, validation | DONE |
+| M3.6 | `app.py` | Added `_init_bgem3_pipeline()`, conditional pipeline, bgem3 shutdown | DONE |
+| M3.7 | `ui/app.py` | Pipeline radio button, `_index_bgem3()` helper, wired to init | DONE |
+
+**Self-critique bugs found and fixed:**
+
+| # | Bug | Fix | Real? |
+|---|-----|-----|-------|
+| SC.1 | UI switch had no effect (config overwritten by initialize) | `initialize()` skips TOML reload when config already set | YES |
+| SC.2 | Double document parsing in `_index_bgem3` | Reads chunks from base store instead of re-parsing | YES |
+| SC.3 | Two bge-m3 models loaded on GPU simultaneously | Base embedder loads on CPU when bgem3 enabled | YES |
+| SC.4 | O(n) chunk ID generation per insert | In-memory counter initialized once on connect | YES |
+| SC.5 | O(n) collection filter per sparse query | Cache with invalidation on delete | YES (premature but correct) |
+| SC.6 | No query expansion in BGEM3 pipeline | Added KeywordQueryExpander + multi-variant retrieval | YES |
+| SC.7 | `crossencoder_top_k` config was dead code | Pipeline now reads from `config.bgem3.stages.crossencoder_top_k` | YES |
+| SC.8 | No cleanup on partial BGEM3 indexing failure | try/except with `store.delete_doc_chunks()` | YES |
+| SC.9 | Dead code in retriever (`score_map`, `query_text_debug`) | Removed | NO (cosmetic) |
+| SC.10 | ColBERT rerank skip check removed (wrong fix) | Reverted to original `colbert_top_k < len(candidates)` | FIX WAS WRONG |
+| SC.11 | Double normalization in MaxSim | Removed redundant norm, cast to float32 | NO (negligible) |
+| SC.12 | Truncation comment factually wrong | Corrected: dimensions are NOT variance-ordered | YES (comment) |
+| SC.13 | analyze_data searched wrong store when bgem3 enabled | Created `create_bgem3_analyze_tool` using BGEM3 pipeline | YES |
+| SC.14 | Collection dropped in `_index_bgem3` | Added `collection` to SELECT, passed to `insert_chunks` | YES |
 
 ---
 
@@ -105,56 +137,14 @@
 
 ## Remaining Work (Prioritized)
 
-### P0 — Immediate (10 min)
-- [ ] Revoke Anthropic API key + `git rm --cached .env`
-- [ ] Remove 97 `.pyc` files from git tracking
+See `TODO.md` for the full prioritized list.
 
-### P1 — Manual Format Testing
-Test all newly supported formats end-to-end through the UI/API:
-- [ ] Modern Office: DOCX, PPTX, XLSX
-- [ ] Legacy Office: DOC, PPT, XLS (via LibreOffice)
-- [ ] OpenDocument: ODT, ODS, ODP (via LibreOffice)
-- [ ] RTF (via LibreOffice)
-- [ ] Web/Markup: HTML, CSV, MD
-- [ ] Images: PNG, JPG (OCR)
-- [ ] Structured: JSON, XML, TXT
-- [ ] Cross-format RAG query
+---
 
-### P2 — bge-m3 Full Capacity (Dense + Sparse + ColBERT)
-Switch from sentence-transformers to FlagEmbedding. Store all 3 representations.
-Config/UI switch for retrieval mode. Requires reindex.
-Batch with: T1.2 (metadata in chunks), T2.1 (table-to-text), T2.5 (query prefix).
+## Metrics Targets (IMMUTABLE)
 
-### P3 — Security Hardening
-- [ ] WebSocket auth bypass (API key check)
-- [ ] WebSocket semaphore + message length validation
-- [ ] User authorization (session/memory ownership)
-- [ ] `chat_stream()` timeout
-- [ ] Ollama httpx client shutdown
-- [ ] LIKE query injection fix in conversation_history
-
-### P4 — Reliability Fixes
-- [ ] Parser VRAM cleanup between documents
-- [ ] Atomic indexing (rollback on partial failure)
-- [ ] SQLite `busy_timeout`
-- [ ] Background task tracking + shutdown cancellation
-- [ ] OOM retry escalation (embedder + reranker)
-- [ ] Cache TTL
-- [ ] Multi-statement transaction safety in state_store
-
-### P5 — Deployment Infrastructure
-- [ ] Delete `requirements.txt` (single source in pyproject.toml)
-- [ ] Generate lock file
-- [ ] Dockerfile + docker-compose
-- [ ] CI/CD pipeline
-
-### Conditional
-- T4.1: HyDE — only if Recall@5 < 0.6 after bge-m3 upgrade
-- T4.2: MMR diversity — only if multi_chunk weak
-
-### Architectural (Tier 3, after bge-m3)
-- T3.1: Contextual chunk enrichment
-- T3.2: Parent-child chunking
-- T3.3: Query classification/routing
-- T3.5: Adaptive/iterative retrieval
-- T3.6: Lost-in-the-middle mitigation
+| Metric | Current (Post-GT Fix) | Target | Gap |
+|--------|---------|--------|-----|
+| MRR | 0.6517 | >= 0.5 | PASS |
+| Recall@5 | 0.5000 | >= 0.6 | 0.10 gap |
+| Hit@5 | 0.7946 | >= 0.85 | 0.06 gap |
