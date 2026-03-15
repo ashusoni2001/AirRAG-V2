@@ -67,6 +67,22 @@ class RAGSearchPipeline:
         """Run the full RAG retrieval pipeline. Returns formatted results with citations."""
         log.info(f"RAG search: query='{query[:80]}', top_k={top_k}, collection={collection}")
 
+        # 0. Cache lookup — skip the entire pipeline for near-identical queries
+        cache_cfg = self._config.cache
+        query_embedding = None
+        if cache_cfg.enabled:
+            query_embedding = self._embedder.embed_query(query)
+            cached = self._store.get_cached_response(
+                query_embedding,
+                threshold=cache_cfg.similarity_threshold,
+                model_id=self._embedder._model_name if hasattr(self._embedder, '_model_name') else "",
+            )
+            if cached is not None:
+                log.info(f"Cache HIT for query: '{query[:60]}' (threshold={cache_cfg.similarity_threshold})")
+                return cached
+            else:
+                log.info(f"Cache MISS for query: '{query[:60]}' (0 similar entries above {cache_cfg.similarity_threshold})")
+
         # 1. Query expansion (keyword + optional semantic)
         variants = [query]
         if self._expander:
@@ -85,7 +101,11 @@ class RAGSearchPipeline:
         # 2–3. Multi-query retrieval with per-variant embeddings + RRF fusion
         all_results = []
         for variant in variants:
-            variant_embedding = self._embedder.embed_query(variant)
+            # Reuse the embedding we already computed for cache lookup
+            if query_embedding is not None and variant == query:
+                variant_embedding = query_embedding
+            else:
+                variant_embedding = self._embedder.embed_query(variant)
             results = self._retriever.retrieve(
                 variant, variant_embedding, top_k=self._config.retriever.rerank_top_k,
                 collection=collection,
@@ -124,7 +144,25 @@ class RAGSearchPipeline:
 
         # Append citation references
         references = citations.format_references()
-        return f"{context}\n\n{references}"
+        result = f"{context}\n\n{references}"
+
+        # 6. Store in cache for future similar queries
+        if cache_cfg.enabled:
+            if query_embedding is None:
+                query_embedding = self._embedder.embed_query(query)
+            try:
+                self._store.store_cached_response(
+                    query_embedding=query_embedding,
+                    query_text=query,
+                    response=result,
+                    model_id=self._embedder._model_name if hasattr(self._embedder, '_model_name') else "",
+                    max_entries=cache_cfg.max_entries,
+                )
+                log.info(f"Cache STORE for query: '{query[:60]}'")
+            except Exception as e:
+                log.warning(f"Failed to cache response: {e}")
+
+        return result
 
 
 def create_rag_search_tool(

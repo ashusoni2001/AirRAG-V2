@@ -134,6 +134,7 @@ class ApplicationContext:
             llm=self.llm_client,
         )
         self.engine._memory_manager = self.memory_manager
+        self.engine._knowledge_store = self.knowledge_store
 
         # Register tools — select pipeline based on bgem3.enabled
         if self.config.bgem3.enabled:

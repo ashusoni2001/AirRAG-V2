@@ -8,6 +8,7 @@ from __future__ import annotations
 import gc
 import hashlib
 import logging
+import shutil
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -79,12 +80,15 @@ class Indexer:
         num_pages = count_pages(path)
         size_bytes = path.stat().st_size
 
+        # Archive the original file to data/documents/ for citation linking
+        archived_path = self._archive_document(path)
+
         doc_id = self._store.insert_document(
             filename=path.name,
             file_type=file_type,
             num_pages=num_pages,
             size_bytes=size_bytes,
-            file_path=str(path),
+            file_path=str(archived_path),
             file_hash=file_hash,
         )
 
@@ -172,6 +176,13 @@ class Indexer:
         if rebuild_fts:
             self._store.create_fts_index()
 
+        # Invalidate query cache — new documents change retrieval results
+        try:
+            self._store.clear_cache()
+            log.info("Cleared query cache after indexing new document")
+        except Exception as e:
+            log.warning(f"Failed to clear cache: {e}")
+
         total_time = time.perf_counter() - t_start
 
         log.info(
@@ -183,6 +194,29 @@ class Indexer:
             id=doc_id, filename=path.name, file_type=file_type,
             num_pages=num_pages, num_chunks=len(chunks), size_bytes=size_bytes,
         )
+
+    def _archive_document(self, path: Path) -> Path:
+        """Copy the original file to the documents archive directory.
+
+        Returns the archived path. If copy fails, returns the original path.
+        """
+        docs_dir = Path(self._config.storage.documents_dir)
+        try:
+            docs_dir.mkdir(parents=True, exist_ok=True)
+            dest = docs_dir / path.name
+            # Avoid overwriting if same name but different file — append hash suffix
+            if dest.exists() and _file_hash(dest) != _file_hash(path):
+                stem = path.stem
+                suffix = path.suffix
+                short_hash = _file_hash(path)[:8]
+                dest = docs_dir / f"{stem}_{short_hash}{suffix}"
+            if not dest.exists():
+                shutil.copy2(path, dest)
+                log.info(f"Archived document: {path.name} -> {dest}")
+            return dest
+        except Exception as e:
+            log.warning(f"Failed to archive {path.name}: {e}. Using original path.")
+            return path
 
     def index_directory(
         self, dir_path: Path, extensions: tuple[str, ...] = (

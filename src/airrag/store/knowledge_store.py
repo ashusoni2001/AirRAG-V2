@@ -220,6 +220,13 @@ class KnowledgeStore:
         return Document(id=row[0], filename=row[1], file_type=row[2],
                         num_pages=row[3], num_chunks=row[4], size_bytes=row[5])
 
+    def get_document_path(self, filename: str) -> str | None:
+        """Get the archived file path for a document by filename."""
+        row = self.conn.execute(
+            "SELECT file_path FROM documents WHERE filename = ? LIMIT 1", (filename,)
+        ).fetchone()
+        return row[0] if row else None
+
     def list_collections(self) -> list[str]:
         """Return all distinct collection names."""
         rows = self.conn.execute(
@@ -253,6 +260,8 @@ class KnowledgeStore:
                     log.warning(f"Failed to delete LanceDB chunks for doc {doc_id}: {e}")
             # Delete from SQLite
             self.conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
+            # Invalidate query cache — document removal changes retrieval results
+            self.conn.execute("DELETE FROM cache")
             self.conn.commit()
 
     # ── Chunk Operations (LanceDB) ──────────────────────────────────────────

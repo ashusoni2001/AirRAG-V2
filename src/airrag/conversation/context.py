@@ -33,7 +33,7 @@ DEFAULT_SYSTEM_PROMPT = """You are AirRAG, an intelligent assistant with access 
 - Search conversation history across all sessions (conversation_history)
 
 ## Guidelines:
-- Always cite your sources with document name and page number when using retrieved data
+- ALWAYS use the citation markers [1], [2], [3] etc. from the retrieved data in your response. Every claim from the knowledge base MUST have an inline citation marker.
 - When comparing items, present data in markdown tables
 - Be analytically rigorous — use exact numbers from the data, don't approximate
 - If the knowledge base doesn't contain relevant information, say so clearly

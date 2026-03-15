@@ -10,9 +10,12 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, AsyncIterator
+
+from pathlib import Path
 
 from airrag.config import AirRAGConfig
 from airrag.conversation.context import build_context
@@ -76,12 +79,14 @@ class ConversationEngine:
         state_store: StateStore,
         tools: list[ToolDef] | None = None,
         memory_manager: MemoryManager | None = None,
+        knowledge_store: "KnowledgeStore | None" = None,
     ):
         self._config = config
         self._llm = llm
         self._state_store = state_store
         self._tools: dict[str, ToolDef] = {}
         self._memory_manager = memory_manager
+        self._knowledge_store = knowledge_store  # for clickable citation links
         if tools:
             for t in tools:
                 self._tools[t.name] = t
@@ -157,6 +162,7 @@ class ConversationEngine:
         max_iterations = max(1, self._config.conversation.max_agent_iterations)
         final_response = ""
         response = None
+        collected_sources: list[str] = []  # Sources from RAG tool results
 
         for iteration in range(max_iterations):
             log.info(f"Agent iteration {iteration + 1}/{max_iterations} — sending {len(messages)} messages to LLM")
@@ -195,6 +201,11 @@ class ConversationEngine:
                         content=result,
                         tool_call_id=tc.id,
                     ))
+                    # Capture sources from RAG tool results
+                    if tc.name in ("rag_search", "analyze_data"):
+                        sources = self._extract_sources(result)
+                        if sources:
+                            collected_sources.append(sources)
             else:
                 # Final response — self-reflection check
                 final_response = response.content
@@ -205,13 +216,16 @@ class ConversationEngine:
                     log.info("Self-reflection triggered — checking answer quality")
                     continue  # Loop back for a refined answer
 
+                # Append collected sources if the LLM didn't include them
+                final_response = self._ensure_sources(final_response, collected_sources)
                 yield TurnEvent(type=EventType.RESPONSE, data=final_response)
                 break
         else:
             # Max iterations reached
             if not final_response:
                 final_response = (response.content if response else "") or "I've reached my reasoning limit for this query. Here's what I found so far."
-                yield TurnEvent(type=EventType.RESPONSE, data=final_response)
+            final_response = self._ensure_sources(final_response, collected_sources)
+            yield TurnEvent(type=EventType.RESPONSE, data=final_response)
 
         # Save assistant response
         self._state_store.add_turn(
@@ -281,6 +295,7 @@ class ConversationEngine:
         max_iterations = max(1, self._config.conversation.max_agent_iterations)
         final_response = ""
         response = None
+        collected_sources: list[str] = []  # Sources from RAG tool results
 
         for iteration in range(max_iterations):
             if tool_defs:
@@ -308,10 +323,16 @@ class ConversationEngine:
                             content=result,
                             tool_call_id=tc.id,
                         ))
+                        # Capture sources from RAG tool results
+                        if tc.name in ("rag_search", "analyze_data"):
+                            sources = self._extract_sources(result)
+                            if sources:
+                                collected_sources.append(sources)
                     continue
 
                 # No tool calls — use the response we already have
                 final_response = response.content or ""
+                final_response = self._ensure_sources(final_response, collected_sources)
                 yield TurnEvent(type=EventType.RESPONSE, data=final_response)
                 break
             else:
@@ -322,12 +343,14 @@ class ConversationEngine:
                     yield TurnEvent(type=EventType.TOKEN, data=token)
 
                 final_response = "".join(collected)
+                final_response = self._ensure_sources(final_response, collected_sources)
                 yield TurnEvent(type=EventType.RESPONSE, data=final_response)
                 break
         else:
             if not final_response:
                 final_response = (response.content if response else "") or "Reached reasoning limit."
-                yield TurnEvent(type=EventType.RESPONSE, data=final_response)
+            final_response = self._ensure_sources(final_response, collected_sources)
+            yield TurnEvent(type=EventType.RESPONSE, data=final_response)
 
         self._state_store.add_turn(session_id, "assistant", final_response)
 
@@ -392,6 +415,120 @@ class ConversationEngine:
         exc = task.exception()
         if exc:
             log.error(f"Background memory extraction failed: {exc}", exc_info=exc)
+
+    # ── Citation Extraction ────────────────────────────────────────────────
+
+    _SOURCES_PATTERN = re.compile(
+        r"(\*\*Sources:\*\*.*)",
+        re.DOTALL,
+    )
+
+    # Pattern to parse a plain citation line like: [1] test.pdf — p.5 — "Chapter 1"
+    _REF_LINE_PATTERN = re.compile(
+        r"^\[(\d+)\]\s+(.+?)(?:\s+—\s+p\.(\d+))?(?:\s+—\s+(.*))?$"
+    )
+
+    @classmethod
+    def _extract_sources(cls, tool_result: str) -> str:
+        """Extract the **Sources:** block from a RAG tool result."""
+        match = cls._SOURCES_PATTERN.search(tool_result)
+        return match.group(1).strip() if match else ""
+
+    def _ensure_sources(self, response: str, collected_sources: list[str]) -> str:
+        """Append sources to the response if the LLM didn't include them.
+
+        When a knowledge_store is available, citation lines become clickable
+        markdown links that open the document (PDFs open at the exact page).
+        """
+        if not collected_sources:
+            return response
+
+        # Check if the LLM already included a sources/references section
+        response_lower = response.lower()
+        has_sources = (
+            "**sources:**" in response_lower
+            or "**references:**" in response_lower
+        )
+
+        if has_sources:
+            # Even if LLM included sources, make them clickable
+            return self._make_sources_clickable(response)
+
+        # Merge all collected source blocks (dedup by reference line)
+        seen_refs = set()
+        merged_lines = ["**Sources:**"]
+        for block in collected_sources:
+            for line in block.splitlines():
+                line_stripped = line.strip()
+                if line_stripped.startswith("[") and line_stripped not in seen_refs:
+                    seen_refs.add(line_stripped)
+                    clickable = self._make_ref_clickable(line_stripped)
+                    merged_lines.append(f"  {clickable}")
+
+        if len(merged_lines) <= 1:
+            return response  # No actual references found
+
+        sources_section = "\n".join(merged_lines)
+        return f"{response.rstrip()}\n\n---\n\n{sources_section}"
+
+    def _make_ref_clickable(self, ref_line: str) -> str:
+        """Convert a single plain citation line into a clickable markdown link.
+
+        Input:  [1] test.pdf — p.5 — "Chapter 1"
+        Output: [[1] test.pdf — p.5 — "Chapter 1"](/file=data/documents/test.pdf#page=5)
+        """
+        if not self._knowledge_store:
+            return ref_line
+
+        match = self._REF_LINE_PATTERN.match(ref_line)
+        if not match:
+            return ref_line
+
+        filename = match.group(2).strip()
+        page_str = match.group(3)  # may be None
+
+        # Look up the archived file path
+        file_path = self._knowledge_store.get_document_path(filename)
+        if not file_path or not Path(file_path).exists():
+            return ref_line
+
+        # Build Gradio file URL
+        # Gradio 6.x serves files via /gradio_api/file=<absolute_path>
+        # Use forward slashes — backslashes break markdown links and URLs
+        abs_path = str(Path(file_path).resolve()).replace("\\", "/")
+        file_url = f"/gradio_api/file={abs_path}"
+
+        # Add page anchor for PDFs
+        if page_str and filename.lower().endswith(".pdf"):
+            file_url = f"{file_url}#page={page_str}"
+
+        # Escape inner brackets for safe markdown rendering
+        label = ref_line.replace("[", r"\[").replace("]", r"\]")
+        return f"[{label}]({file_url})"
+
+    def _make_sources_clickable(self, response: str) -> str:
+        """Find the **Sources:** section in the LLM response and make refs clickable."""
+        if not self._knowledge_store:
+            return response
+
+        match = self._SOURCES_PATTERN.search(response)
+        if not match:
+            return response
+
+        sources_block = match.group(1)
+        lines = sources_block.splitlines()
+        new_lines = []
+        for line in lines:
+            stripped = line.strip()
+            if stripped.startswith("[") and "(" not in stripped:
+                # Plain reference line — make clickable
+                clickable = self._make_ref_clickable(stripped)
+                new_lines.append(f"  {clickable}")
+            else:
+                new_lines.append(line)
+
+        new_sources = "\n".join(new_lines)
+        return response[:match.start(1)] + new_sources
 
     # ── Tool Execution ─────────────────────────────────────────────────────
 

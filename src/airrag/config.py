@@ -156,6 +156,7 @@ class MemoryConfig:
 class StorageConfig:
     knowledge_db: str = "data/knowledge.db"
     state_db: str = "data/state.db"
+    documents_dir: str = "data/documents"  # archive dir for original uploaded files
 
 
 # ── BGE-M3 Full Capacity Config ──────────────────────────────────────────

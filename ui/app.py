@@ -896,14 +896,49 @@ def build_ui() -> gr.Blocks:
 # ── Main ─────────────────────────────────────────────────────────────────
 
 
+def _collect_allowed_paths() -> list[str]:
+    """Collect all directories containing indexed documents for Gradio file serving."""
+    allowed = set()
+    # Always include the archive directory
+    docs_dir = Path("data/documents")
+    docs_dir.mkdir(parents=True, exist_ok=True)
+    allowed.add(str(docs_dir.resolve()))
+
+    # Include directories of already-indexed documents
+    try:
+        import sqlite3
+        db_path = Path("data/knowledge.db")
+        if db_path.exists():
+            conn = sqlite3.connect(str(db_path))
+            rows = conn.execute("SELECT file_path FROM documents WHERE file_path IS NOT NULL").fetchall()
+            conn.close()
+            for (fp,) in rows:
+                p = Path(fp)
+                if p.exists():
+                    allowed.add(str(p.parent.resolve()))
+    except Exception:
+        pass  # non-critical — citations just won't be clickable
+
+    return list(allowed)
+
+
 def main():
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s | %(levelname)-7s | %(name)s | %(message)s",
         datefmt="%H:%M:%S",
     )
+    allowed = _collect_allowed_paths()
+    log.info(f"Gradio allowed_paths: {allowed}")
+
     app = build_ui()
-    app.launch(server_name="0.0.0.0", server_port=7860, share=False, theme=gr.themes.Soft())
+    app.launch(
+        server_name="0.0.0.0",
+        server_port=7860,
+        share=False,
+        theme=gr.themes.Soft(),
+        allowed_paths=allowed,
+    )
 
 
 if __name__ == "__main__":

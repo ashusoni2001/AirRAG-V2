@@ -154,11 +154,15 @@ class LLMClient:
             try:
                 coro = self._dispatch_chat(messages, tools, temperature, max_tokens)
                 timeout = self._llm_config.timeout
+                # Local models (Ollama) are slower — use a longer timeout
+                if self._provider == "ollama" and timeout and timeout > 0:
+                    timeout = max(timeout, 300.0)
                 if timeout and timeout > 0:
                     return await asyncio.wait_for(coro, timeout=timeout)
                 return await coro
             except asyncio.TimeoutError:
-                if attempt == max_retries - 1:
+                # Don't retry timeouts for local models — same prompt will timeout again
+                if self._provider in ("ollama", "local") or attempt == max_retries - 1:
                     raise TimeoutError(
                         f"LLM call timed out after {timeout}s "
                         f"(provider={self._provider}, attempt {attempt + 1}/{max_retries})"
