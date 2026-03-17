@@ -382,7 +382,7 @@ class StateStore:
         # Get candidate memory IDs from vec search
         vec_rows = self.conn.execute(
             "SELECT rowid, distance FROM vec_memories "
-            "WHERE embedding MATCH ? ORDER BY distance LIMIT ?",
+            "WHERE embedding MATCH ? AND k = ? ORDER BY distance",
             (_serialize_f32(query_embedding), top_k * 3),  # over-fetch to filter by user
         ).fetchall()
 
