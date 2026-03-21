@@ -290,7 +290,8 @@ class BGEM3Store:
                     continue
 
                 doc_id, chunk, collection = self._pending_chunks.pop(cid)
-                sparse_json = json.dumps(sparse_weights_list[i])
+                # Convert numpy float16/float32 to native Python float for JSON
+                sparse_json = json.dumps({k: float(v) for k, v in sparse_weights_list[i].items()})
                 colbert_packed = _pack_colbert(colbert_vecs_list[i])
 
                 records.append(

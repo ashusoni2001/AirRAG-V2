@@ -84,6 +84,10 @@ class KnowledgeStore:
         self._lance_db = lancedb.connect(lance_dir)
         self._init_lance_table()
 
+        # Rebuild FTS index on startup — LanceDB FTS may not persist across restarts
+        if self._chunks_table is not None:
+            self.create_fts_index()
+
         log.info(f"KnowledgeStore connected: sqlite={self.db_path}, lance={lance_dir}")
 
     def close(self) -> None:
