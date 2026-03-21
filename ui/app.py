@@ -406,16 +406,20 @@ def _iter_async_gen(async_gen):
 
 
 def chat_handler_stream(message: str, history: list[dict]):
-    """Streaming chat handler — yields partial history for real-time token display."""
+    """Streaming chat handler — yields (history, textbox_value) for real-time display.
+
+    Clears the textbox on the very first yield so the user sees
+    their message move into the chat bubble immediately.
+    """
     if not ctx.engine:
         history = list(history or [])
         history.append({"role": "user", "content": message})
         history.append({"role": "assistant", "content": "System not initialized. Select a provider and click Initialize."})
-        yield history
+        yield history, ""
         return
 
     if not message or not message.strip():
-        yield history or []
+        yield history or [], ""
         return
 
     global current_session_id
@@ -426,7 +430,7 @@ def chat_handler_stream(message: str, history: list[dict]):
     history = list(history or [])
     history.append({"role": "user", "content": message})
     history.append({"role": "assistant", "content": ""})
-    yield history  # show user message immediately
+    yield history, ""  # clear textbox + show user message immediately
 
     tool_info = []
     streaming_started = False
@@ -444,16 +448,14 @@ def chat_handler_stream(message: str, history: list[dict]):
                     name = tc["name"]
                     query = tc["arguments"].get("query", "")[:60]
                     tool_info.append(f"**{name}**(`{query}`)")
-                # Show a searching indicator while tools run
                 history[-1]["content"] = "Searching: " + ", ".join(tool_info) + " ..."
-                yield history
+                yield history, ""
 
             elif event.type == EventType.TOOL_RESULT:
-                pass  # tools done — answer tokens come next
+                pass
 
             elif event.type == EventType.TOKEN:
                 if not streaming_started:
-                    # Replace the searching indicator with real content
                     if tool_info:
                         header = "**Tools used:** " + " \u2192 ".join(tool_info) + "\n\n---\n\n"
                         history[-1]["content"] = header
@@ -461,22 +463,19 @@ def chat_handler_stream(message: str, history: list[dict]):
                         history[-1]["content"] = ""
                     streaming_started = True
                 history[-1]["content"] += event.data
-                yield history
+                yield history, ""
 
             elif event.type == EventType.RESPONSE:
-                # Full response — either from non-streaming backend fallback,
-                # or the final signal after streaming completes.
                 if not streaming_started:
                     prefix = ""
                     if tool_info:
                         prefix = "**Tools used:** " + " \u2192 ".join(tool_info) + "\n\n---\n\n"
                     history[-1]["content"] = prefix + event.data
-                    yield history
-                # If streaming was active, RESPONSE just signals completion
+                    yield history, ""
 
             elif event.type == EventType.ERROR:
                 history[-1]["content"] = f"**Error:** {event.data}"
-                yield history
+                yield history, ""
 
     except Exception as e:
         error_type = type(e).__name__
@@ -492,13 +491,13 @@ def chat_handler_stream(message: str, history: list[dict]):
             history[-1]["content"] = "**Timeout:** The LLM took too long to respond. Try a shorter query."
         else:
             history[-1]["content"] = f"**Error ({error_type}):** {error_msg}"
-        yield history
+        yield history, ""
         return
 
     # Safety: if nothing was ever streamed or returned
     if not history[-1]["content"] or history[-1]["content"].endswith(" ..."):
         history[-1]["content"] = "No response generated. Try rephrasing your question."
-        yield history
+        yield history, ""
 
 
 # ── Session Management ───────────────────────────────────────────────────
@@ -865,7 +864,7 @@ def show_failed_details(dataset_name: str) -> str:
 
 
 def build_ui() -> gr.Blocks:
-    with gr.Blocks(title="AirRAG-V2") as app:
+    with gr.Blocks(title="AirRAG-V2", theme=gr.themes.Soft()) as app:
         gr.Markdown("# AirRAG-V2 — Conversational Agent + RAG")
 
         with gr.Row():
@@ -951,7 +950,8 @@ def build_ui() -> gr.Blocks:
                         chatbot = gr.Chatbot(
                             label="Chat",
                             height=600,
-                            buttons=["copy"],
+                            type="messages",
+                            show_copy_button=True,
                         )
                         msg_input = gr.Textbox(
                             label="Message",
@@ -1003,9 +1003,7 @@ def build_ui() -> gr.Blocks:
         refresh_memory_btn.click(fn=lambda: get_memory_info(), outputs=[memory_display])
 
         msg_input.submit(
-            fn=chat_handler_stream, inputs=[msg_input, chatbot], outputs=[chatbot],
-        ).then(
-            fn=lambda: "", outputs=[msg_input],
+            fn=chat_handler_stream, inputs=[msg_input, chatbot], outputs=[chatbot, msg_input],
         ).then(
             fn=lambda: get_session_list(), outputs=[session_list_display],
         ).then(
@@ -1069,8 +1067,7 @@ def main():
     app.launch(
         server_name="0.0.0.0",
         server_port=7860,
-        share=False,
-        theme=gr.themes.Soft(),
+        share=True,
         allowed_paths=allowed,
     )
 

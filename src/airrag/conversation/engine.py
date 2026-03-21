@@ -319,7 +319,9 @@ class ConversationEngine:
                     f"— streaming final answer ({len(messages)} messages)"
                 )
                 response = None
-                async for item in self._llm.chat_stream_full(messages):
+                async for item in self._llm.chat_stream_full(
+                    messages, tools=tool_defs,
+                ):
                     if isinstance(item, str):
                         yield TurnEvent(type=EventType.TOKEN, data=item)
                     elif isinstance(item, LLMResponse):
@@ -332,8 +334,36 @@ class ConversationEngine:
                     break
 
                 log.info(
-                    f"[stream] LLM done: content_len={len(response.content)}"
+                    f"[stream] LLM done: tool_calls={len(response.tool_calls)}, "
+                    f"content_len={len(response.content)}"
                 )
+
+                # Model might call more tools (multi-hop) — handle it
+                if response.tool_calls:
+                    yield TurnEvent(type=EventType.TOOL_CALL, data=[
+                        {"name": tc.name, "arguments": tc.arguments}
+                        for tc in response.tool_calls
+                    ])
+                    messages.append(Message(
+                        role=Role.ASSISTANT,
+                        content=response.content,
+                        tool_calls=response.tool_calls,
+                    ))
+                    for tc in response.tool_calls:
+                        result = await self._execute_tool(tc)
+                        yield TurnEvent(type=EventType.TOOL_RESULT, data={
+                            "tool": tc.name, "result": result[:500],
+                        })
+                        messages.append(Message(
+                            role=Role.TOOL,
+                            content=result,
+                            tool_call_id=tc.id,
+                        ))
+                        if tc.name in ("rag_search", "analyze_data"):
+                            sources = self._extract_sources(result)
+                            if sources:
+                                collected_sources.append(sources)
+                    continue  # loop back for another iteration
 
                 final_response = response.content or ""
 
