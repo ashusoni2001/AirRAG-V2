@@ -192,10 +192,11 @@ class BGEM3Embedder:
         docs still score higher than irrelevant). Re-normalizes after truncation
         to ensure valid cosine similarity in compute_colbert_score.
         """
-        projected = colbert_vecs[:, : self._colbert_dim].astype(np.float16)
-        # Re-normalize each token vector after projection
-        norms = np.linalg.norm(projected, axis=1, keepdims=True).astype(np.float16)
-        return projected / (norms + np.float16(1e-4))
+        # Normalize in float32 for precision, then cast to float16 for storage
+        projected = colbert_vecs[:, : self._colbert_dim].astype(np.float32)
+        norms = np.linalg.norm(projected, axis=1, keepdims=True)
+        normalized = projected / (norms + 1e-8)
+        return normalized.astype(np.float16)
 
     def _project_colbert_list(
         self, colbert_vecs_list: list[np.ndarray],

@@ -311,8 +311,8 @@ class BGEM3Store:
                     }
                 )
 
-                # Update in-memory sparse index
-                self._sparse_index.add(cid, sparse_weights_list[i])
+                # Update in-memory sparse index (cast to native float for consistent precision)
+                self._sparse_index.add(cid, {k: float(v) for k, v in sparse_weights_list[i].items()})
 
                 # Update collection cache
                 if collection in self._collection_chunk_cache:
@@ -340,7 +340,7 @@ class BGEM3Store:
         top_k: int = 100,
         collection: str | None = None,
     ) -> list[tuple[int, float]]:
-        """Vector similarity search. Returns [(chunk_id, distance), ...]."""
+        """Vector similarity search. Returns [(chunk_id, similarity), ...]."""
         if self._table is None:
             return []
         try:
@@ -348,7 +348,9 @@ class BGEM3Store:
             if collection:
                 q = q.where(_safe_collection_filter(collection))
             results = q.limit(top_k).select(["chunk_id"]).to_list()
-            return [(r["chunk_id"], r.get("_distance", 0.0)) for r in results]
+            # LanceDB cosine returns distance (0=identical, 2=opposite).
+            # Convert to similarity (1=identical, 0=orthogonal) for consistent ranking.
+            return [(r["chunk_id"], 1.0 - r.get("_distance", 0.0)) for r in results]
         except Exception as e:
             log.warning(f"BGEM3 dense search failed: {e}")
             return []
@@ -453,12 +455,20 @@ class BGEM3Store:
             return 0
 
     def delete_doc_chunks(self, doc_id: int) -> None:
-        """Delete all chunks for a document from LanceDB and sparse index."""
+        """Delete all chunks for a document from LanceDB, sparse index, and pending chunks."""
         with self._write_lock:
             if self._table is None:
+                # Still clean pending chunks even if table doesn't exist
+                self._pending_chunks = {
+                    k: v for k, v in self._pending_chunks.items() if v[0] != doc_id
+                }
                 return
             # Invalidate collection cache (chunks changing)
             self._collection_chunk_cache.clear()
+            # Clean pending chunks for this doc (prevents memory leak on failed indexing)
+            self._pending_chunks = {
+                k: v for k, v in self._pending_chunks.items() if v[0] != doc_id
+            }
             safe_id = _safe_int(doc_id, "doc_id")
             # Get chunk IDs to remove from sparse index
             try:
