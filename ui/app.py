@@ -276,9 +276,12 @@ def _index_bgem3(doc_id: int, doc_filename: str) -> None:
 
 
 def get_doc_list() -> str:
-    if not ctx.knowledge_store:
-        return "No documents indexed."
-    docs = ctx.knowledge_store.list_documents()
+    if not ctx.knowledge_store or not ctx.initialized:
+        return "No documents indexed. Initialize the system first."
+    try:
+        docs = ctx.knowledge_store.list_documents()
+    except (AssertionError, Exception):
+        return "No documents indexed. Initialize the system first."
     if not docs:
         return "No documents indexed."
     lines = []
@@ -291,9 +294,12 @@ def get_doc_list() -> str:
 
 
 def get_memory_info() -> str:
-    if not ctx.state_store:
+    if not ctx.state_store or not ctx.initialized:
         return "Memory: not initialized"
-    count = ctx.state_store.count_memories(current_user_id)
+    try:
+        count = ctx.state_store.count_memories(current_user_id)
+    except (RuntimeError, Exception):
+        return "Memory: not initialized"
     if count == 0:
         return "No memories stored yet."
     memories = ctx.state_store.get_memories(current_user_id, active_only=True, limit=10)
@@ -530,9 +536,12 @@ def load_session(session_id: str) -> tuple[list, str]:
 
 
 def get_session_list() -> str:
-    if not ctx.state_store:
+    if not ctx.state_store or not ctx.initialized:
         return "No sessions yet."
-    sessions = ctx.state_store.list_sessions(current_user_id, limit=20)
+    try:
+        sessions = ctx.state_store.list_sessions(current_user_id, limit=20)
+    except (RuntimeError, Exception):
+        return "No sessions yet."
     if not sessions:
         return "No sessions yet."
     lines = []
