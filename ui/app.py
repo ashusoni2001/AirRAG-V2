@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import sys
+import queue as _queue_module
 import threading
 import time
 from pathlib import Path
@@ -359,12 +360,145 @@ async def _async_chat(message: str) -> str:
 
 
 def chat_handler(message: str, history: list[dict]) -> list[dict]:
+    """Non-streaming fallback (kept for safety — switch back if streaming breaks)."""
     response = _run_async(_async_chat(message))
 
     history = history or []
     history.append({"role": "user", "content": message})
     history.append({"role": "assistant", "content": response})
     return history
+
+
+# ── Streaming Chat ────────────────────────────────────────────────────────
+
+_STREAM_SENTINEL = object()
+
+
+def _iter_async_gen(async_gen):
+    """Bridge an async generator to a synchronous iterator via the persistent event loop."""
+    loop = _get_event_loop()
+    q = _queue_module.Queue()
+
+    async def _consume():
+        try:
+            async for item in async_gen:
+                q.put(item)
+        except Exception as e:
+            q.put(e)
+        finally:
+            q.put(_STREAM_SENTINEL)
+
+    future = asyncio.run_coroutine_threadsafe(_consume(), loop)
+
+    while True:
+        item = q.get()
+        if item is _STREAM_SENTINEL:
+            break
+        if isinstance(item, Exception):
+            raise item
+        yield item
+
+    # Propagate any unhandled exception from the coroutine
+    try:
+        future.result(timeout=5)
+    except Exception:
+        pass  # already surfaced via the queue
+
+
+def chat_handler_stream(message: str, history: list[dict]):
+    """Streaming chat handler — yields partial history for real-time token display."""
+    if not ctx.engine:
+        history = list(history or [])
+        history.append({"role": "user", "content": message})
+        history.append({"role": "assistant", "content": "System not initialized. Select a provider and click Initialize."})
+        yield history
+        return
+
+    if not message or not message.strip():
+        yield history or []
+        return
+
+    global current_session_id
+    if not current_session_id:
+        session = ctx.state_store.create_session(current_user_id)
+        current_session_id = session.session_id
+
+    history = list(history or [])
+    history.append({"role": "user", "content": message})
+    history.append({"role": "assistant", "content": ""})
+    yield history  # show user message immediately
+
+    tool_info = []
+    streaming_started = False
+
+    try:
+        for event in _iter_async_gen(
+            ctx.engine.run_turn_stream(
+                session_id=current_session_id,
+                user_id=current_user_id,
+                user_message=message,
+            )
+        ):
+            if event.type == EventType.TOOL_CALL:
+                for tc in event.data:
+                    name = tc["name"]
+                    query = tc["arguments"].get("query", "")[:60]
+                    tool_info.append(f"**{name}**(`{query}`)")
+                # Show a searching indicator while tools run
+                history[-1]["content"] = "Searching: " + ", ".join(tool_info) + " ..."
+                yield history
+
+            elif event.type == EventType.TOOL_RESULT:
+                pass  # tools done — answer tokens come next
+
+            elif event.type == EventType.TOKEN:
+                if not streaming_started:
+                    # Replace the searching indicator with real content
+                    if tool_info:
+                        header = "**Tools used:** " + " \u2192 ".join(tool_info) + "\n\n---\n\n"
+                        history[-1]["content"] = header
+                    else:
+                        history[-1]["content"] = ""
+                    streaming_started = True
+                history[-1]["content"] += event.data
+                yield history
+
+            elif event.type == EventType.RESPONSE:
+                # Full response — either from non-streaming backend fallback,
+                # or the final signal after streaming completes.
+                if not streaming_started:
+                    prefix = ""
+                    if tool_info:
+                        prefix = "**Tools used:** " + " \u2192 ".join(tool_info) + "\n\n---\n\n"
+                    history[-1]["content"] = prefix + event.data
+                    yield history
+                # If streaming was active, RESPONSE just signals completion
+
+            elif event.type == EventType.ERROR:
+                history[-1]["content"] = f"**Error:** {event.data}"
+                yield history
+
+    except Exception as e:
+        error_type = type(e).__name__
+        log.error(f"Chat error: {error_type}: {e}", exc_info=True)
+        error_msg = str(e)
+        if "401" in error_msg or "authentication" in error_msg.lower() or "api_key" in error_msg.lower():
+            history[-1]["content"] = "**Authentication error:** Invalid API key. Check your `.env` file."
+        elif "connection" in error_msg.lower() or "connect" in error_msg.lower():
+            history[-1]["content"] = "**Connection error:** Cannot reach the LLM provider. Is it running?"
+        elif "rate_limit" in error_msg.lower() or "429" in error_msg:
+            history[-1]["content"] = "**Rate limited:** Too many requests. Wait a moment and try again."
+        elif "timeout" in error_msg.lower():
+            history[-1]["content"] = "**Timeout:** The LLM took too long to respond. Try a shorter query."
+        else:
+            history[-1]["content"] = f"**Error ({error_type}):** {error_msg}"
+        yield history
+        return
+
+    # Safety: if nothing was ever streamed or returned
+    if not history[-1]["content"] or history[-1]["content"].endswith(" ..."):
+        history[-1]["content"] = "No response generated. Try rephrasing your question."
+        yield history
 
 
 # ── Session Management ───────────────────────────────────────────────────
@@ -869,7 +1003,7 @@ def build_ui() -> gr.Blocks:
         refresh_memory_btn.click(fn=lambda: get_memory_info(), outputs=[memory_display])
 
         msg_input.submit(
-            fn=chat_handler, inputs=[msg_input, chatbot], outputs=[chatbot],
+            fn=chat_handler_stream, inputs=[msg_input, chatbot], outputs=[chatbot],
         ).then(
             fn=lambda: "", outputs=[msg_input],
         ).then(

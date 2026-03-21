@@ -232,6 +232,38 @@ class LLMClient:
             async for chunk in self._stream_ollama(messages, tools, temperature, max_tokens):
                 yield chunk
 
+    async def chat_stream_full(
+        self,
+        messages: list[Message],
+        tools: list[dict] | None = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+    ) -> AsyncIterator["str | LLMResponse"]:
+        """Stream tokens with full tool-call support.
+
+        Yields ``str`` tokens as they arrive from the LLM, then a final
+        ``LLMResponse`` containing the accumulated content and any tool_calls.
+
+        For backends that don't support streaming tool deltas (Anthropic, local
+        GGUF), falls back to non-streaming ``chat()`` and emits the content as
+        a single str chunk followed by the LLMResponse.
+        """
+        if not self._initialized:
+            raise RuntimeError("LLMClient not initialized. Call initialize() first.")
+
+        if self._provider == "openai":
+            async for item in self._stream_openai_full(messages, tools, temperature, max_tokens):
+                yield item
+        elif self._provider == "ollama":
+            async for item in self._stream_ollama_full(messages, tools, temperature, max_tokens):
+                yield item
+        else:
+            # Anthropic / local GGUF: non-streaming fallback
+            response = await self.chat(messages, tools, temperature, max_tokens)
+            if response.content:
+                yield response.content
+            yield response
+
     # ── OpenAI Backend ─────────────────────────────────────────────────────
 
     async def _init_openai(self) -> None:
@@ -306,6 +338,83 @@ class LLMClient:
         async for chunk in stream:
             if chunk.choices and chunk.choices[0].delta.content:
                 yield chunk.choices[0].delta.content
+
+    async def _stream_openai_full(self, messages, tools, temperature, max_tokens):
+        """Stream with tool-call delta accumulation (OpenAI / vLLM compatible)."""
+        cfg = self._llm_config.openai
+        kwargs: dict = {
+            "model": cfg.model,
+            "messages": [m.to_openai_dict() for m in messages],
+            "temperature": temperature if temperature is not None else cfg.temperature,
+            "max_tokens": max_tokens or cfg.max_tokens,
+            "stream": True,
+        }
+        if tools and self._capabilities.tool_use:
+            kwargs["tools"] = tools
+
+        stream = await self._client.chat.completions.create(**kwargs)
+
+        content_parts: list[str] = []
+        tool_calls_by_index: dict[int, dict] = {}
+        finish_reason = "stop"
+
+        async for chunk in stream:
+            if not chunk.choices:
+                continue
+            choice = chunk.choices[0]
+            delta = choice.delta
+
+            if choice.finish_reason:
+                finish_reason = choice.finish_reason
+
+            # Content tokens — yield immediately
+            if delta and delta.content:
+                content_parts.append(delta.content)
+                yield delta.content
+
+            # Tool-call deltas — accumulate silently
+            if delta and delta.tool_calls:
+                for tc_delta in delta.tool_calls:
+                    idx = tc_delta.index
+                    if idx not in tool_calls_by_index:
+                        tool_calls_by_index[idx] = {
+                            "id": "", "name": "", "arguments_parts": [],
+                        }
+                    entry = tool_calls_by_index[idx]
+                    if tc_delta.id:
+                        entry["id"] = tc_delta.id
+                    if tc_delta.function:
+                        if tc_delta.function.name:
+                            entry["name"] = tc_delta.function.name
+                        if tc_delta.function.arguments:
+                            entry["arguments_parts"].append(
+                                tc_delta.function.arguments
+                            )
+
+        # Assemble tool calls from accumulated deltas
+        tool_calls: list[ToolCall] = []
+        for idx in sorted(tool_calls_by_index.keys()):
+            entry = tool_calls_by_index[idx]
+            args_str = "".join(entry["arguments_parts"])
+            try:
+                args = json.loads(args_str) if args_str else {}
+            except (json.JSONDecodeError, TypeError):
+                log.warning(
+                    f"Failed to parse streamed tool args for "
+                    f"{entry['name']}: {args_str[:120]}"
+                )
+                args = {}
+            tool_calls.append(ToolCall(
+                id=entry["id"], name=entry["name"], arguments=args,
+            ))
+
+        yield LLMResponse(
+            content="".join(content_parts),
+            tool_calls=tool_calls,
+            finish_reason="tool_calls" if tool_calls else finish_reason,
+            prompt_tokens=0,
+            completion_tokens=0,
+        )
 
     # ── Anthropic Backend ──────────────────────────────────────────────────
 
@@ -597,6 +706,67 @@ class LLMClient:
                 token = msg.get("content", "")
                 if token:
                     yield token
+
+    async def _stream_ollama_full(self, messages, tools, temperature, max_tokens):
+        """Stream with tool-call support via Ollama native API.
+
+        Ollama sends tool_calls in the final ``done: true`` message.
+        Content tokens are yielded as they arrive.
+        """
+        payload = self._build_ollama_payload(
+            messages, tools, temperature, max_tokens, stream=True,
+        )
+
+        content_parts: list[str] = []
+        final_data: dict | None = None
+
+        async with self._client.stream("POST", "/api/chat", json=payload) as resp:
+            resp.raise_for_status()
+            async for line in resp.aiter_lines():
+                if not line.strip():
+                    continue
+                try:
+                    data = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                msg = data.get("message", {})
+                token = msg.get("content", "")
+                if token:
+                    content_parts.append(token)
+                    yield token
+                if data.get("done"):
+                    final_data = data
+
+        # Parse tool calls from the final message
+        tool_calls: list[ToolCall] = []
+        if final_data:
+            msg = final_data.get("message", {})
+            if msg.get("tool_calls"):
+                for tc in msg["tool_calls"]:
+                    func = tc.get("function", {})
+                    args = func.get("arguments", {})
+                    if isinstance(args, str):
+                        try:
+                            args = json.loads(args)
+                        except (json.JSONDecodeError, TypeError):
+                            args = {}
+                    tool_calls.append(ToolCall(
+                        id=tc.get("id", f"call_{id(tc)}"),
+                        name=func.get("name", ""),
+                        arguments=args,
+                    ))
+
+        finish = "tool_calls" if tool_calls else "stop"
+        if final_data and final_data.get("done_reason") == "length":
+            finish = "length"
+
+        yield LLMResponse(
+            content="".join(content_parts),
+            tool_calls=tool_calls,
+            finish_reason=finish,
+            prompt_tokens=final_data.get("prompt_eval_count", 0) if final_data else 0,
+            completion_tokens=final_data.get("eval_count", 0) if final_data else 0,
+        )
 
     # ── Local GGUF Backend ─────────────────────────────────────────────────
 

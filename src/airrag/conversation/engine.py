@@ -254,11 +254,14 @@ class ConversationEngine:
         user_message: str,
         memories: list[Memory] | None = None,
     ) -> AsyncIterator[TurnEvent]:
-        """Streaming variant: yields tokens as they arrive.
+        """Streaming variant: yields TOKEN events as they arrive from the LLM.
 
-        For tool calls, falls back to non-streaming (tool calls can't be streamed).
-        For final responses, streams tokens.
+        Uses ``chat_stream_full`` which streams content tokens *and* captures
+        tool-call deltas in a single pass — no separate probe call needed.
+        This gives true TTFT (time-to-first-token) for the final answer.
         """
+        from airrag.types import LLMResponse
+
         session = self._state_store.get_session(session_id)
         if not session:
             session = self._state_store.create_session(user_id)
@@ -295,64 +298,122 @@ class ConversationEngine:
         max_iterations = max(1, self._config.conversation.max_agent_iterations)
         final_response = ""
         response = None
-        collected_sources: list[str] = []  # Sources from RAG tool results
+        collected_sources: list[str] = []
 
         for iteration in range(max_iterations):
-            if tool_defs:
-                # Non-streaming call to check for tool use
-                response = await self._llm.chat(messages, tools=tool_defs)
+            # After tools have returned results, the next LLM call almost
+            # always produces the final text answer.  Stream that call so
+            # the user sees tokens immediately (TTFT).
+            #
+            # For the *first* call (no tool results yet) we use a reliable
+            # non-streaming probe — some backends (Ollama with small models)
+            # don't handle streaming + tool-call detection correctly.
+            has_tool_results = any(
+                m.role == Role.TOOL for m in messages
+            )
 
-                if response.tool_calls:
-                    yield TurnEvent(type=EventType.TOOL_CALL, data=[
-                        {"name": tc.name, "arguments": tc.arguments} for tc in response.tool_calls
-                    ])
+            if has_tool_results:
+                # ── STREAMING path: final answer after tool results ──
+                log.info(
+                    f"[stream] Agent iteration {iteration + 1}/{max_iterations} "
+                    f"— streaming final answer ({len(messages)} messages)"
+                )
+                response = None
+                async for item in self._llm.chat_stream_full(messages):
+                    if isinstance(item, str):
+                        yield TurnEvent(type=EventType.TOKEN, data=item)
+                    elif isinstance(item, LLMResponse):
+                        response = item
 
-                    messages.append(Message(
-                        role=Role.ASSISTANT,
-                        content=response.content,
-                        tool_calls=response.tool_calls,
-                    ))
+                if response is None:
+                    yield TurnEvent(
+                        type=EventType.ERROR, data="No response from LLM",
+                    )
+                    break
 
-                    for tc in response.tool_calls:
-                        result = await self._execute_tool(tc)
-                        yield TurnEvent(type=EventType.TOOL_RESULT, data={
-                            "tool": tc.name, "result": result[:500]
-                        })
-                        messages.append(Message(
-                            role=Role.TOOL,
-                            content=result,
-                            tool_call_id=tc.id,
-                        ))
-                        # Capture sources from RAG tool results
-                        if tc.name in ("rag_search", "analyze_data"):
-                            sources = self._extract_sources(result)
-                            if sources:
-                                collected_sources.append(sources)
-                    continue
+                log.info(
+                    f"[stream] LLM done: content_len={len(response.content)}"
+                )
 
-                # No tool calls — use the response we already have
                 final_response = response.content or ""
-                final_response = self._ensure_sources(final_response, collected_sources)
-                yield TurnEvent(type=EventType.RESPONSE, data=final_response)
-                break
-            else:
-                # No tools defined — stream directly (no probe call needed)
-                collected = []
-                async for token in self._llm.chat_stream(messages):
-                    collected.append(token)
-                    yield TurnEvent(type=EventType.TOKEN, data=token)
 
-                final_response = "".join(collected)
-                final_response = self._ensure_sources(final_response, collected_sources)
-                yield TurnEvent(type=EventType.RESPONSE, data=final_response)
+                # Append sources if the LLM didn't include them
+                with_sources = self._ensure_sources(
+                    final_response, collected_sources,
+                )
+                if with_sources != final_response:
+                    extra = with_sources[len(final_response):]
+                    yield TurnEvent(type=EventType.TOKEN, data=extra)
+                    final_response = with_sources
+
+                yield TurnEvent(
+                    type=EventType.RESPONSE, data=final_response,
+                )
                 break
+
+            # ── NON-STREAMING probe: check for tool calls ──
+            log.info(
+                f"[stream] Agent iteration {iteration + 1}/{max_iterations} "
+                f"— probing for tool calls ({len(messages)} messages)"
+            )
+            response = await self._llm.chat(messages, tools=tool_defs)
+
+            log.info(
+                f"[stream] LLM probe: tool_calls={len(response.tool_calls)}, "
+                f"content_len={len(response.content)}"
+            )
+
+            if response.tool_calls:
+                yield TurnEvent(type=EventType.TOOL_CALL, data=[
+                    {"name": tc.name, "arguments": tc.arguments}
+                    for tc in response.tool_calls
+                ])
+
+                messages.append(Message(
+                    role=Role.ASSISTANT,
+                    content=response.content,
+                    tool_calls=response.tool_calls,
+                ))
+
+                for tc in response.tool_calls:
+                    result = await self._execute_tool(tc)
+                    yield TurnEvent(type=EventType.TOOL_RESULT, data={
+                        "tool": tc.name, "result": result[:500],
+                    })
+                    messages.append(Message(
+                        role=Role.TOOL,
+                        content=result,
+                        tool_call_id=tc.id,
+                    ))
+                    if tc.name in ("rag_search", "analyze_data"):
+                        sources = self._extract_sources(result)
+                        if sources:
+                            collected_sources.append(sources)
+                continue  # loop back — next iteration will stream
+
+            # ── No tool calls on first probe → final answer (no stream) ──
+            final_response = response.content or ""
+            final_response = self._ensure_sources(
+                final_response, collected_sources,
+            )
+            yield TurnEvent(type=EventType.RESPONSE, data=final_response)
+            break
         else:
+            # Max iterations reached
             if not final_response:
-                final_response = (response.content if response else "") or "Reached reasoning limit."
-            final_response = self._ensure_sources(final_response, collected_sources)
+                final_response = (
+                    (response.content if response else "")
+                    or "Reached reasoning limit."
+                )
+            final_response = self._ensure_sources(
+                final_response, collected_sources,
+            )
             yield TurnEvent(type=EventType.RESPONSE, data=final_response)
 
-        self._state_store.add_turn(session_id, "assistant", final_response)
+        # Persist
+        self._state_store.add_turn(
+            session_id, "assistant", final_response,
+        )
 
         if not session.title and user_message:
             title = user_message[:80].strip()
