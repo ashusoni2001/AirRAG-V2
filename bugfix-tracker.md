@@ -1,11 +1,11 @@
 # AirRAG-V2: Bug Fix & Task Tracker
 
-**Last updated:** 2026-03-14
+**Last updated:** 2026-03-22
 **Test suite:** 155/155 unit tests passing
 
 ---
 
-## Completed Fixes (38 total + 2 features + Session 18 BGEM3)
+## Completed Fixes (50 total + 2 features + Session 18 BGEM3 + Session 19-20)
 
 ### Session 12 — Architecture Audit (2026-03-11)
 | # | Bug/Feature | File(s) | Severity | Status |
@@ -112,6 +112,36 @@
 | SC.12 | Truncation comment factually wrong | Corrected: dimensions are NOT variance-ordered | YES (comment) |
 | SC.13 | analyze_data searched wrong store when bgem3 enabled | Created `create_bgem3_analyze_tool` using BGEM3 pipeline | YES |
 | SC.14 | Collection dropped in `_index_bgem3` | Added `collection` to SELECT, passed to `insert_chunks` | YES |
+
+### Session 19-20 — Server Deployment + BGEM3 E2E + Features (2026-03-21/22)
+
+**Server deployment fixes:**
+
+| # | Bug | File(s) | Severity | Status |
+|---|-----|---------|----------|--------|
+| S19.1 | UI crash: `AssertionError: Call connect() first` on page load | `ui/app.py` | Critical | DONE |
+| S19.2 | FTS index not rebuilt at startup (BM25 silently empty) | `knowledge_store.py` | High | DONE |
+| S19.3 | LanceDB vectors missing after data transfer (20/23 docs) | Diagnostic + cleanup | High | DONE |
+| S19.4 | FlashRank fallback score scale mismatch (0 results) | Model download fix | High | DONE |
+
+**BGEM3 pipeline bugs (found during first E2E run):**
+
+| # | Bug | File(s) | Severity | Status |
+|---|-----|---------|----------|--------|
+| S19.5 | float16 JSON serialization (`json.dumps` on numpy float16) | `bgem3_store.py:293` | Critical | DONE |
+| S19.6 | Dense ranking inverted (cosine distance used as score) | `bgem3_store.py:351` | Critical | DONE |
+| S19.7 | float16 ColBERT normalization underflow | `bgem3_embedder.py:195-198` | High | DONE |
+| S19.8 | Sparse weights stored as np.float16 (inconsistent after restart) | `bgem3_store.py:315` | High | DONE |
+| S19.9 | `delete_doc_chunks` leaks `_pending_chunks` memory | `bgem3_store.py:455` | High | DONE |
+| S19.10 | Direct RAG no retry on Anthropic overload | `ui/app.py` | Medium | DONE |
+
+**New features:**
+
+| # | Feature | File(s) | Status |
+|---|---------|---------|--------|
+| F19.1 | Ollama dynamic model selector (auto-detect from `/api/tags`) | `ui/app.py` | DONE |
+| F19.2 | Direct RAG mode toggle (skip agent probe, ~2s TTFT) | `ui/app.py` | DONE |
+| F19.3 | Semantic expansion toggle (disable query rewriting) | `ui/app.py` | DONE |
 
 ---
 

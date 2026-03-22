@@ -79,10 +79,41 @@ current_session_id: str | None = None
 current_user_id: str = "default_user"
 
 
+# ── Ollama Model Detection ──────────────────────────────────────────────
+
+
+def detect_ollama_models(base_url: str = "http://localhost:11434") -> list[str]:
+    """Query Ollama API to discover locally available models.
+
+    Returns a list of model names (e.g., ["llama3.2:1b", "qwen2.5:7b"]).
+    Returns an empty list if Ollama is unreachable.
+    """
+    import urllib.request
+    import urllib.error
+
+    try:
+        req = urllib.request.Request(
+            f"{base_url.rstrip('/')}/api/tags",
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            data = json.loads(resp.read().decode())
+            models = [m["name"] for m in data.get("models", [])]
+            log.info(f"Ollama models detected: {models}")
+            return sorted(models)
+    except (urllib.error.URLError, OSError, json.JSONDecodeError) as e:
+        log.warning(f"Could not detect Ollama models: {e}")
+        return []
+
+
 # ── Initialization ───────────────────────────────────────────────────────
 
 
-def sync_initialize(provider: str, pipeline_mode: str = "Base (Dense + BM25)") -> str:
+def sync_initialize(
+    provider: str,
+    pipeline_mode: str = "Base (Dense + BM25)",
+    ollama_model: str = "",
+) -> str:
     """Initialize the system with the given provider and pipeline mode."""
     try:
         config_path = Path(__file__).parent.parent / "airrag.toml"
@@ -96,6 +127,12 @@ def sync_initialize(provider: str, pipeline_mode: str = "Base (Dense + BM25)") -
             ctx.config = AirRAGConfig.default()
         ctx.config.bgem3.enabled = (pipeline_mode == "Full (Dense + Sparse + ColBERT)")
 
+        # Set Ollama model if provider is ollama and a model was selected
+        if provider == "ollama" and ollama_model and ollama_model.strip():
+            ctx.config.llm.ollama.model = ollama_model.strip()
+            log.info(f"Ollama model selected: {ctx.config.llm.ollama.model}")
+
+        log.info(f"Initializing: provider={provider}, pipeline={pipeline_mode}")
         status = _run_async(ctx.initialize(provider, config_path))
         return status
     except Exception as e:
@@ -311,6 +348,12 @@ def get_memory_info() -> str:
     return "\n".join(lines)
 
 
+# ── Speed optimization state ─────────────────────────────────────────────
+
+_direct_rag_enabled = False
+_no_expansion_enabled = False
+
+
 # ── Chat Handler ─────────────────────────────────────────────────────────
 
 
@@ -503,6 +546,121 @@ def chat_handler_stream(message: str, history: list[dict]):
     # Safety: if nothing was ever streamed or returned
     if not history[-1]["content"] or history[-1]["content"].endswith(" ..."):
         history[-1]["content"] = "No response generated. Try rephrasing your question."
+        yield history, ""
+
+
+# ── Direct RAG Mode (skip LLM probe) ─────────────────────────────────────
+
+
+def chat_handler_direct_rag(message: str, history: list[dict]):
+    """Direct RAG mode: search first, then LLM synthesizes. Skips agent probe.
+
+    Flow: user query → RAG search (0.3s) → LLM streaming synthesis (~2s TTFT)
+    Saves ~2s by eliminating the initial LLM tool-decision call.
+    """
+    if not ctx.engine:
+        history = list(history or [])
+        history.append({"role": "user", "content": message})
+        history.append({"role": "assistant", "content": "System not initialized."})
+        yield history, ""
+        return
+
+    if not message or not message.strip():
+        yield history or [], ""
+        return
+
+    global current_session_id
+    if not current_session_id:
+        session = ctx.state_store.create_session(current_user_id)
+        current_session_id = session.session_id
+
+    history = list(history or [])
+    history.append({"role": "user", "content": message})
+    history.append({"role": "assistant", "content": "Searching..."})
+    yield history, ""
+
+    try:
+        # Step 1: Run RAG search directly (no LLM probe)
+        import time as _time
+        t0 = _time.perf_counter()
+
+        pipeline = ctx._bgem3_rag_pipeline or ctx._rag_pipeline
+        if pipeline is None:
+            history[-1]["content"] = "No RAG pipeline available. Initialize the system first."
+            yield history, ""
+            return
+
+        rag_result = _run_async(asyncio.to_thread(pipeline.search, message))
+        search_time = _time.perf_counter() - t0
+        log.info(f"[direct-rag] Search completed in {search_time:.2f}s")
+
+        if "No relevant information" in rag_result:
+            history[-1]["content"] = rag_result
+            yield history, ""
+            return
+
+        # Extract sources block for citation processing after LLM response
+        from airrag.conversation.engine import ConversationEngine
+        sources_block = ConversationEngine._extract_sources(rag_result)
+
+        # Step 2: Build a single LLM call with context + query
+        from airrag.types import Message, Role
+
+        system_msg = (
+            "You are AirRAG, an intelligent assistant. Use ONLY the provided context "
+            "to answer the user's question. Include citation markers [1], [2], etc. "
+            "from the context. Be concise and direct. "
+            "Always include a **Sources:** section at the end with the citation references."
+        )
+        user_msg = f"Context from knowledge base:\n\n{rag_result}\n\n---\n\nUser question: {message}"
+
+        messages = [
+            Message(role=Role.SYSTEM, content=system_msg),
+            Message(role=Role.USER, content=user_msg),
+        ]
+
+        # Step 3: Stream the LLM response with retry on overload
+        history[-1]["content"] = f"**Direct RAG** (search: {search_time:.2f}s)\n\n---\n\n"
+        streaming_started = False
+        max_retries = 2
+
+        for attempt in range(max_retries + 1):
+            try:
+                for item in _iter_async_gen(ctx.llm_client.chat_stream(messages)):
+                    if not streaming_started:
+                        streaming_started = True
+                    history[-1]["content"] += item
+                    yield history, ""
+                break  # success
+            except Exception as stream_err:
+                err_str = str(stream_err).lower()
+                is_retryable = "overloaded" in err_str or "429" in err_str or "503" in err_str
+                if not is_retryable or attempt == max_retries:
+                    raise
+                log.warning(f"[direct-rag] Retryable error (attempt {attempt + 1}): {stream_err}")
+                import time as _time2
+                _time2.sleep(1.0 * (attempt + 1))
+                # Reset content for retry
+                history[-1]["content"] = f"**Direct RAG** (search: {search_time:.2f}s) — retrying...\n\n---\n\n"
+                streaming_started = False
+                yield history, ""
+
+        # Step 4: Make citations clickable using the engine's citation logic
+        if ctx.engine and sources_block:
+            final_content = history[-1]["content"]
+            final_content = ctx.engine._ensure_sources(final_content, [sources_block])
+            final_content = ctx.engine._make_sources_clickable(final_content)
+            history[-1]["content"] = final_content
+            yield history, ""
+
+        # Persist the turn
+        if current_session_id:
+            ctx.state_store.add_turn(current_session_id, "user", message)
+            ctx.state_store.add_turn(current_session_id, "assistant", history[-1]["content"])
+
+    except Exception as e:
+        log.error(f"[direct-rag] Error: {e}", exc_info=True)
+        history[-1]["content"] = f"**Error:** {e}"
         yield history, ""
 
 
@@ -885,6 +1043,14 @@ def build_ui() -> gr.Blocks:
                     value="openai",
                     label="LLM Provider",
                 )
+                ollama_model_dropdown = gr.Dropdown(
+                    choices=[],
+                    value=None,
+                    label="Ollama Model",
+                    visible=False,
+                    allow_custom_value=True,
+                    info="Select a model or type a custom name",
+                )
                 pipeline_radio = gr.Radio(
                     choices=[
                         "Base (Dense + BM25)",
@@ -895,6 +1061,19 @@ def build_ui() -> gr.Blocks:
                 )
                 init_btn = gr.Button("Initialize", variant="primary")
                 status_box = gr.Textbox(label="Status", interactive=False, lines=5)
+
+                gr.Markdown("---")
+                gr.Markdown("### Speed Optimizations")
+                direct_rag_toggle = gr.Checkbox(
+                    label="Direct RAG (skip LLM probe)",
+                    value=False,
+                    info="Bypass agent loop — search first, then synthesize. Saves ~2s per query.",
+                )
+                no_expansion_toggle = gr.Checkbox(
+                    label="Disable semantic expansion",
+                    value=False,
+                    info="Skip LLM-based query rewriting. Saves ~1.5s per query.",
+                )
 
                 gr.Markdown("---")
                 gr.Markdown("### Documents")
@@ -993,7 +1172,35 @@ def build_ui() -> gr.Blocks:
 
         # ── Event handlers ─────────────────────────────────────────────
 
-        init_btn.click(fn=sync_initialize, inputs=[provider_dropdown, pipeline_radio], outputs=[status_box]).then(
+        # Show/hide Ollama model dropdown and auto-detect models when provider changes
+        def on_provider_change(provider: str):
+            if provider == "ollama":
+                # Use config base_url if available, otherwise default
+                base_url = "http://localhost:11434"
+                if ctx.config and hasattr(ctx.config.llm, "ollama"):
+                    base_url = ctx.config.llm.ollama.base_url
+                models = detect_ollama_models(base_url)
+                if models:
+                    return gr.update(visible=True, choices=models, value=models[0])
+                return gr.update(
+                    visible=True,
+                    choices=[],
+                    value=None,
+                    info="No models found. Is Ollama running? Type a model name manually.",
+                )
+            return gr.update(visible=False, choices=[], value=None)
+
+        provider_dropdown.change(
+            fn=on_provider_change,
+            inputs=[provider_dropdown],
+            outputs=[ollama_model_dropdown],
+        )
+
+        init_btn.click(
+            fn=sync_initialize,
+            inputs=[provider_dropdown, pipeline_radio, ollama_model_dropdown],
+            outputs=[status_box],
+        ).then(
             fn=lambda: get_doc_list(), outputs=[doc_list_display]
         ).then(
             fn=lambda: get_session_list(), outputs=[session_list_display]
@@ -1011,8 +1218,44 @@ def build_ui() -> gr.Blocks:
         refresh_docs_btn.click(fn=lambda: get_doc_list(), outputs=[doc_list_display])
         refresh_memory_btn.click(fn=lambda: get_memory_info(), outputs=[memory_display])
 
+        # Toggle handlers for speed optimizations
+        def on_direct_rag_toggle(enabled: bool):
+            global _direct_rag_enabled
+            _direct_rag_enabled = enabled
+            log.info(f"Direct RAG mode: {'ON' if enabled else 'OFF'}")
+
+        def on_expansion_toggle(disabled: bool):
+            global _no_expansion_enabled
+            _no_expansion_enabled = disabled
+            # Update config and live pipeline expanders
+            if ctx.config:
+                ctx.config.query_expansion.enabled = not disabled
+            # Disable/enable the live expander on the active RAG pipeline
+            for pipeline in (ctx._bgem3_rag_pipeline, ctx._rag_pipeline):
+                if pipeline and hasattr(pipeline, "_expander"):
+                    if disabled:
+                        pipeline._expander = None
+                    elif ctx.config and ctx.config.query_expansion.enabled:
+                        from airrag.retrieve.query_expander import KeywordQueryExpander
+                        pipeline._expander = KeywordQueryExpander()
+            # Disable/enable semantic expander too
+            for pipeline in (ctx._bgem3_rag_pipeline, ctx._rag_pipeline):
+                if pipeline and hasattr(pipeline, "_semantic_expander"):
+                    if disabled:
+                        pipeline._semantic_expander = None
+            log.info(f"Query expansion: {'OFF' if disabled else 'ON'}")
+
+        direct_rag_toggle.change(fn=on_direct_rag_toggle, inputs=[direct_rag_toggle])
+        no_expansion_toggle.change(fn=on_expansion_toggle, inputs=[no_expansion_toggle])
+
+        def chat_route(message: str, history: list[dict]):
+            if _direct_rag_enabled:
+                yield from chat_handler_direct_rag(message, history)
+            else:
+                yield from chat_handler_stream(message, history)
+
         msg_input.submit(
-            fn=chat_handler_stream, inputs=[msg_input, chatbot], outputs=[chatbot, msg_input],
+            fn=chat_route, inputs=[msg_input, chatbot], outputs=[chatbot, msg_input],
         ).then(
             fn=lambda: get_session_list(), outputs=[session_list_display],
         ).then(

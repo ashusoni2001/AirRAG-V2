@@ -1,9 +1,9 @@
 # AirRAG-V2: Consolidated TODO
 
-**Created:** 2026-03-13 | **Updated:** 2026-03-14
+**Created:** 2026-03-13 | **Updated:** 2026-03-22
 **Test suite:** 155/155 unit tests passing
-**Completed fixes:** 40 (38 fixes + 2 features)
-**Codebase:** 15,192 lines Python across 45 source files (41 original + 4 new BGEM3)
+**Completed fixes:** 50 (38 prior + 10 server/BGEM3 fixes + 2 new features)
+**Codebase:** ~16,000 lines Python across 48 source files
 
 ---
 
@@ -13,7 +13,7 @@
 |---|------|--------|
 | P0.1 | Revoke Anthropic API key + `git rm --cached .env` | TODO — manual |
 | P0.2 | Remove 97 `.pyc` files from git tracking | TODO |
-| P0.3 | End-to-end test of BGEM3 pipeline (init → index → query → 3-stage retrieval) | TODO |
+| P0.3 | End-to-end test of BGEM3 pipeline (init → index → query → 3-stage retrieval) | **DONE** (Session 19-20) |
 
 ---
 
@@ -40,7 +40,7 @@ Pipeline code is BUILT (Session 18). Needs end-to-end validation and eval compar
 
 | # | Item | Status |
 |---|------|--------|
-| P2.1 | Reindex existing 3 docs with BGEM3 pipeline | TODO |
+| P2.1 | Reindex existing docs with BGEM3 pipeline | **DONE** (re-indexed on H100 server) |
 | P2.2 | Run eval: Base vs Full pipeline comparison | TODO |
 | P2.3 | Unit tests for BGEM3 pipeline (4 new files, 0 test coverage) | TODO |
 
@@ -150,5 +150,25 @@ Built complete parallel pipeline (4 new files, 1,285 lines). Two rounds of self-
 |-------|--------|-------|
 | Ollama pipeline | FIXED | Switched to native `/api/chat` (Session 17) |
 | UI streaming | REVERTED | Generator approach caused display issues in Gradio 6.8.0 |
-| BGEM3 pipeline | BUILT, UNTESTED | Needs end-to-end test on real data (P0.3) |
+| BGEM3 pipeline | **WORKING** | First E2E test passed (Session 19-20). 10 bugs found & fixed. |
+| Direct RAG citations | PARTIAL | Citations appear but not fully clickable in Direct RAG mode |
 | Pipeline switch VRAM | KNOWN | Switching Base↔Full mid-session wastes ~2GB VRAM (both embedders loaded). Restart to clear. |
+
+### Session 19-20 Fixes (2026-03-21/22)
+
+**Server deployment fixes:**
+- UI init guards (get_doc_list, get_memory_info, get_session_list)
+- FTS index rebuild on startup
+- LanceDB zombie document cleanup
+
+**BGEM3 pipeline fixes:**
+- float16 JSON serialization (`json.dumps` on numpy float16)
+- Dense ranking inverted (distance→similarity conversion)
+- float16 ColBERT normalization precision loss
+- Sparse index float16 inconsistency across restarts
+- `delete_doc_chunks` pending chunks memory leak
+
+**New features:**
+- Ollama dynamic model selector (auto-detect from `/api/tags`)
+- Direct RAG mode toggle (skip agent probe, ~2s TTFT)
+- Semantic expansion toggle (disable LLM query rewriting)
