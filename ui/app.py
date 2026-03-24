@@ -620,7 +620,8 @@ def chat_handler_direct_rag(message: str, history: list[dict]):
         ]
 
         # Step 3: Stream the LLM response with retry on overload
-        history[-1]["content"] = f"**Direct RAG** (search: {search_time:.2f}s)\n\n---\n\n"
+        history[-1]["content"] = f"**Direct RAG** (search: {search_time:.2f}s) — waiting for LLM...\n\n---\n\n"
+        yield history, ""
         streaming_started = False
         max_retries = 2
 
@@ -629,6 +630,8 @@ def chat_handler_direct_rag(message: str, history: list[dict]):
                 for item in _iter_async_gen(ctx.llm_client.chat_stream(messages)):
                     if not streaming_started:
                         streaming_started = True
+                        # Replace "waiting for LLM..." with clean header
+                        history[-1]["content"] = f"**Direct RAG** (search: {search_time:.2f}s)\n\n---\n\n"
                     history[-1]["content"] += item
                     yield history, ""
                 break  # success
