@@ -552,11 +552,109 @@ def chat_handler_stream(message: str, history: list[dict]):
 # ── Direct RAG Mode (skip LLM probe) ─────────────────────────────────────
 
 
-def chat_handler_direct_rag(message: str, history: list[dict]):
-    """Direct RAG mode: search first, then LLM synthesizes. Skips agent probe.
+# ── Intent Classification ─────────────────────────────────────────────────
+# Fast heuristic classifier to distinguish conversational queries from
+# knowledge-seeking queries. Avoids wasting RAG search on greetings,
+# identity questions, math, etc.
 
-    Flow: user query → RAG search (0.3s) → LLM streaming synthesis (~2s TTFT)
-    Saves ~2s by eliminating the initial LLM tool-decision call.
+_CONVERSATIONAL_PATTERNS = [
+    # Greetings
+    r"^(hi|hello|hey|howdy|yo|sup|hiya|good\s+(morning|afternoon|evening|night))[\s!.,?]*$",
+    # Identity / meta questions about the assistant
+    r"^who\s+are\s+you",
+    r"^what\s+are\s+you",
+    r"^what\s+is\s+your\s+name",
+    r"^what\s+can\s+you\s+do",
+    r"^how\s+do\s+you\s+work",
+    r"^are\s+you\s+(a\s+)?(bot|ai|assistant|human|real)",
+    # Gratitude / farewell
+    r"^(thanks?|thank\s+you|thx|bye|goodbye|see\s+ya|later|cheers)[\s!.,?]*$",
+    # Simple affirmations / reactions
+    r"^(yes|no|ok|okay|sure|got\s+it|cool|nice|great|awesome|perfect)[\s!.,?]*$",
+    # General knowledge not in documents
+    r"^(what\s+time|what\s+day|what\s+date|what\s+year)\s+is\s+it",
+    r"^(tell\s+me\s+a\s+joke|sing|write\s+a\s+poem|write\s+me)",
+    # Math / calculation
+    r"^(calculate|compute|what\s+is)\s+\d",
+    # Follow-ups that reference conversation, not documents
+    r"^(can\s+you\s+)?(explain|elaborate|clarify)\s+(that|this|more|further)",
+    r"^what\s+did\s+(you|i)\s+(just\s+)?(say|mean|ask)",
+]
+
+import re as _re
+_CONVERSATIONAL_RE = [_re.compile(p, _re.IGNORECASE) for p in _CONVERSATIONAL_PATTERNS]
+
+
+def _is_conversational(message: str) -> bool:
+    """Classify whether a message is conversational (no RAG needed).
+
+    Returns True for greetings, identity questions, meta-questions, etc.
+    Returns False for anything that might need document knowledge.
+    """
+    text = message.strip().rstrip("?!.,")
+
+    # Very short messages (1-3 words) that aren't obviously knowledge queries
+    # are likely conversational
+    words = text.split()
+    if len(words) <= 2:
+        # But not if they look like a search query (nouns, technical terms)
+        lower = text.lower()
+        for pattern in _CONVERSATIONAL_RE:
+            if pattern.search(lower):
+                return True
+        # Short but not matching patterns — could be a search term like
+        # "ColBERT" or "chapter 5". Let RAG handle it.
+        return False
+
+    # Check against conversational patterns
+    lower = message.strip().lower()
+    for pattern in _CONVERSATIONAL_RE:
+        if pattern.search(lower):
+            return True
+
+    return False
+
+
+def _stream_conversational(message: str, history: list[dict]):
+    """Handle a conversational (non-RAG) query by streaming directly from LLM."""
+    from airrag.types import Message, Role
+
+    system_msg = (
+        "You are AirRAG, an intelligent document assistant. You can search through "
+        "uploaded documents to answer questions. Right now the user is having a "
+        "general conversation — respond naturally and helpfully. Be concise. "
+        "If the user asks something that might be answered from their documents, "
+        "suggest they ask a more specific question about their uploaded content."
+    )
+
+    # Include recent conversation history for context
+    llm_messages = [Message(role=Role.SYSTEM, content=system_msg)]
+    for h in (history or [])[-6:]:  # last 3 exchanges
+        role = Role.USER if h["role"] == "user" else Role.ASSISTANT
+        llm_messages.append(Message(role=role, content=h["content"]))
+    llm_messages.append(Message(role=Role.USER, content=message))
+
+    history[-1]["content"] = ""
+    streaming_started = False
+
+    for item in _iter_async_gen(ctx.llm_client.chat_stream(llm_messages)):
+        if not streaming_started:
+            streaming_started = True
+        history[-1]["content"] += item
+        yield history, ""
+
+    # Persist the turn
+    global current_session_id
+    if current_session_id:
+        ctx.state_store.add_turn(current_session_id, "user", message)
+        ctx.state_store.add_turn(current_session_id, "assistant", history[-1]["content"])
+
+
+def chat_handler_direct_rag(message: str, history: list[dict]):
+    """Smart Direct RAG mode: classifies intent, then routes accordingly.
+
+    Conversational queries → direct LLM (no RAG search)
+    Knowledge queries → RAG search → LLM synthesis
     """
     if not ctx.engine:
         history = list(history or [])
@@ -576,7 +674,21 @@ def chat_handler_direct_rag(message: str, history: list[dict]):
 
     history = list(history or [])
     history.append({"role": "user", "content": message})
-    history.append({"role": "assistant", "content": "Searching..."})
+    history.append({"role": "assistant", "content": ""})
+
+    # ── Intent classification ──────────────────────────────────────────
+    if _is_conversational(message):
+        log.info(f"[direct-rag] Conversational query detected, skipping RAG: {message[:80]}")
+        try:
+            yield from _stream_conversational(message, history)
+        except Exception as e:
+            log.error(f"[direct-rag] Conversational error: {e}", exc_info=True)
+            history[-1]["content"] = f"**Error:** {e}"
+            yield history, ""
+        return
+
+    # ── Knowledge query → RAG search ───────────────────────────────────
+    history[-1]["content"] = "Searching..."
     yield history, ""
 
     try:
