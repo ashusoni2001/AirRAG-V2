@@ -181,6 +181,45 @@ class BGEM3Config:
     stages: BGEM3StagesConfig = field(default_factory=BGEM3StagesConfig)
 
 
+# ── Channel Configs ───────────────────────────────────────────────────────
+
+
+@dataclass
+class WhatsAppConfig:
+    enabled: bool = False
+    verify_token: str = ""  # webhook verification token (you choose this)
+    access_token: str = ""  # Meta Graph API access token
+    phone_number_id: str = ""  # WhatsApp Business phone number ID
+    api_version: str = "v21.0"  # Meta Graph API version
+    # Override from env vars (preferred over TOML for secrets)
+    app_secret_env: str = "WHATSAPP_APP_SECRET"
+    access_token_env: str = "WHATSAPP_ACCESS_TOKEN"
+    verify_token_env: str = "WHATSAPP_VERIFY_TOKEN"
+    phone_number_id_env: str = "WHATSAPP_PHONE_NUMBER_ID"
+
+    def get_app_secret(self) -> str:
+        return os.environ.get(self.app_secret_env, "")
+
+    def get_access_token(self) -> str:
+        return os.environ.get(self.access_token_env, "") or self.access_token
+
+    def get_verify_token(self) -> str:
+        return os.environ.get(self.verify_token_env, "") or self.verify_token
+
+    def get_phone_number_id(self) -> str:
+        return os.environ.get(self.phone_number_id_env, "") or self.phone_number_id
+
+
+@dataclass
+class TelegramConfig:
+    enabled: bool = False
+    bot_token: str = ""
+    bot_token_env: str = "TELEGRAM_BOT_TOKEN"
+
+    def get_bot_token(self) -> str:
+        return os.environ.get(self.bot_token_env, "") or self.bot_token
+
+
 # ── Top-Level Config ──────────────────────────────────────────────────────
 
 
@@ -198,6 +237,8 @@ class AirRAGConfig:
     memory: MemoryConfig = field(default_factory=MemoryConfig)
     storage: StorageConfig = field(default_factory=StorageConfig)
     bgem3: BGEM3Config = field(default_factory=BGEM3Config)
+    whatsapp: WhatsAppConfig = field(default_factory=WhatsAppConfig)
+    telegram: TelegramConfig = field(default_factory=TelegramConfig)
 
     @classmethod
     def from_toml(cls, path: str | Path) -> AirRAGConfig:
@@ -233,6 +274,10 @@ class AirRAGConfig:
         _merge_section(config.bgem3, bgem3_data)
         _merge_section(config.bgem3.stages, stages_data)
         _merge_section(config.storage, data.get("storage", {}))
+
+        # Channel configs
+        _merge_section(config.whatsapp, data.get("whatsapp", {}))
+        _merge_section(config.telegram, data.get("telegram", {}))
 
         return config
 

@@ -24,11 +24,15 @@ from airrag.api.models import (
     ChatRequest,
     ChatResponse,
     DocumentInfo,
+    GrantPermissionRequest,
     InitRequest,
     InitResponse,
     MemoryInfo,
+    RevokePermissionRequest,
     SessionInfo,
     ToolUsage,
+    UpdateRoleRequest,
+    UserInfo,
 )
 from airrag.app import ApplicationContext
 
@@ -44,7 +48,88 @@ async def lifespan(app: FastAPI):
     log.info("AirRAG-V2 starting up")
     yield
     log.info("AirRAG-V2 shutting down — closing stores and releasing resources")
+
+    # Close channel adapters if initialized
+    if hasattr(app.state, "wa_adapter") and app.state.wa_adapter:
+        await app.state.wa_adapter.close()
+    if hasattr(app.state, "tg_adapter") and app.state.tg_adapter:
+        await app.state.tg_adapter.close()
+
     await ctx.shutdown()
+
+
+def _init_whatsapp_channel(app: FastAPI) -> None:
+    """Initialize WhatsApp webhook if config is available."""
+    try:
+        config = ctx.config
+        if config is None or not config.whatsapp.enabled:
+            return
+
+        wa_config = config.whatsapp
+        if not wa_config.get_access_token() or not wa_config.get_phone_number_id():
+            log.warning(
+                "WhatsApp enabled but missing access_token or phone_number_id. "
+                "Set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID env vars."
+            )
+            return
+
+        from airrag.channels.router import MessageRouter
+        from airrag.channels.whatsapp.adapter import WhatsAppAdapter
+        from airrag.channels.whatsapp.webhook import setup_whatsapp_webhook
+
+        adapter = WhatsAppAdapter(wa_config)
+        msg_router = MessageRouter(ctx)
+        msg_router.register_adapter(adapter)
+
+        wa_router = setup_whatsapp_webhook(wa_config, adapter, msg_router)
+        app.include_router(wa_router)
+
+        # Store references for shutdown cleanup
+        app.state.wa_adapter = adapter
+        app.state.msg_router = msg_router
+
+        log.info(
+            f"WhatsApp channel initialized: phone_id={wa_config.get_phone_number_id()}"
+        )
+    except Exception as e:
+        log.error(f"Failed to initialize WhatsApp channel: {e}", exc_info=True)
+
+
+def _init_telegram_channel(app: FastAPI) -> None:
+    """Initialize Telegram webhook if config is available."""
+    try:
+        config = ctx.config
+        if config is None or not config.telegram.enabled:
+            return
+
+        tg_config = config.telegram
+        if not tg_config.get_bot_token():
+            log.warning(
+                "Telegram enabled but missing bot_token. "
+                "Set TELEGRAM_BOT_TOKEN env var or telegram.bot_token in config."
+            )
+            return
+
+        from airrag.channels.telegram.adapter import TelegramAdapter
+        from airrag.channels.telegram.webhook import setup_telegram_webhook
+
+        # Reuse existing message router if WhatsApp already created one
+        msg_router = getattr(app.state, "msg_router", None)
+        if msg_router is None:
+            from airrag.channels.router import MessageRouter
+            msg_router = MessageRouter(ctx)
+            app.state.msg_router = msg_router
+
+        adapter = TelegramAdapter(tg_config)
+        msg_router.register_adapter(adapter)
+
+        tg_router = setup_telegram_webhook(adapter, msg_router)
+        app.include_router(tg_router)
+
+        app.state.tg_adapter = adapter
+        log.info("Telegram channel initialized")
+    except Exception as e:
+        log.error(f"Failed to initialize Telegram channel: {e}", exc_info=True)
 
 
 app = FastAPI(
@@ -113,14 +198,15 @@ app.add_middleware(RequestTracingMiddleware)
 
 _API_KEY = os.environ.get("AIRRAG_API_KEY", "")
 _AUTH_EXEMPT_PATHS = {"/health", "/docs", "/openapi.json", "/redoc"}
+_AUTH_EXEMPT_PREFIXES = ("/ws/", "/webhooks/")  # WebSocket + channel webhooks
 
 if _API_KEY:
     class APIKeyMiddleware(BaseHTTPMiddleware):
         async def dispatch(self, request: Request, call_next):
             if request.url.path in _AUTH_EXEMPT_PATHS:
                 return await call_next(request)
-            # WebSocket connections are not handled by BaseHTTPMiddleware
-            if request.url.path.startswith("/ws/"):
+            # Exempt WebSocket and webhook paths (they use their own auth)
+            if any(request.url.path.startswith(p) for p in _AUTH_EXEMPT_PREFIXES):
                 return await call_next(request)
 
             # Check Authorization header (Bearer) or X-API-Key header
@@ -188,6 +274,12 @@ async def initialize(req: InitRequest):
     """Initialize or reinitialize the system with a given LLM provider."""
     config_path = Path(__file__).parent.parent.parent.parent / "airrag.toml"
     status = await ctx.initialize(req.provider, config_path)
+
+    # Initialize channel adapters after config is loaded (first time only)
+    if not hasattr(app.state, "wa_adapter") or app.state.wa_adapter is None:
+        _init_whatsapp_channel(app)
+    if not hasattr(app.state, "tg_adapter") or app.state.tg_adapter is None:
+        _init_telegram_channel(app)
 
     docs = ctx.knowledge_store.list_documents()
     tools = [t.name for t in ctx.engine.available_tools]
@@ -487,6 +579,114 @@ async def delete_memory(memory_id: int):
     _require_init()
     ctx.state_store.deactivate_memory(memory_id)
     return {"status": "deactivated", "memory_id": memory_id}
+
+
+# ── Admin: Users & Permissions ────────────────────────────────────────────
+
+
+def _require_admin_auth():
+    """Ensure admin endpoints are only accessible when API key auth is enabled.
+
+    Admin endpoints must be protected by API key authentication. If no API key
+    is configured, these endpoints return 403 to prevent unauthenticated access.
+    """
+    if not _API_KEY:
+        raise HTTPException(403, "Admin endpoints require AIRRAG_API_KEY to be configured")
+
+
+@app.get("/admin/users/{user_id}", response_model=UserInfo)
+async def get_user(user_id: str):
+    """Get user info by user_id."""
+    _require_admin_auth()
+    if not ctx.state_store:
+        raise HTTPException(503, "System not initialized")
+    user = ctx.state_store.get_user(user_id)
+    if not user:
+        raise HTTPException(404, f"User not found: {user_id}")
+    return UserInfo(
+        user_id=user.user_id, role=user.role.value,
+        display_name=user.display_name, channel=user.channel,
+        channel_user_id=user.channel_user_id, is_active=user.is_active,
+        created_at=user.created_at,
+    )
+
+
+@app.put("/admin/users/{user_id}/role")
+async def update_user_role(user_id: str, req: UpdateRoleRequest):
+    """Update a user's role (admin/employee)."""
+    _require_admin_auth()
+    if not ctx.state_store:
+        raise HTTPException(503, "System not initialized")
+    updated = ctx.state_store.update_user_role(user_id, req.role)
+    if not updated:
+        raise HTTPException(404, f"User not found: {user_id}")
+    return {"status": "ok", "user_id": user_id, "new_role": req.role}
+
+
+@app.post("/admin/permissions/grant")
+async def grant_permission(req: GrantPermissionRequest):
+    """Grant document download permission to a user."""
+    _require_admin_auth()
+    if not ctx.state_store:
+        raise HTTPException(503, "System not initialized")
+    user = ctx.state_store.get_user(req.user_id)
+    if not user:
+        raise HTTPException(404, f"User not found: {req.user_id}")
+    ctx.state_store.grant_document_permission(
+        req.user_id, req.doc_id, granted_by="api_admin",
+    )
+    return {"status": "granted", "user_id": req.user_id, "doc_id": req.doc_id}
+
+
+@app.post("/admin/permissions/revoke")
+async def revoke_permission(req: RevokePermissionRequest):
+    """Revoke document download permission from a user."""
+    _require_admin_auth()
+    if not ctx.state_store:
+        raise HTTPException(503, "System not initialized")
+    ctx.state_store.revoke_document_permission(req.user_id, req.doc_id)
+    return {"status": "revoked", "user_id": req.user_id, "doc_id": req.doc_id}
+
+
+@app.get("/admin/users/{user_id}/permissions")
+async def list_user_permissions(user_id: str):
+    """List all document IDs a user has download permission for."""
+    _require_admin_auth()
+    if not ctx.state_store:
+        raise HTTPException(503, "System not initialized")
+    doc_ids = ctx.state_store.list_user_permissions(user_id)
+    return {"user_id": user_id, "permitted_doc_ids": doc_ids}
+
+
+# ── Document Download ────────────────────────────────────────────────────
+
+
+@app.get("/documents/{doc_id}/download")
+async def download_document(doc_id: int):
+    """Download a document file. Requires API key authentication (admin-level access).
+
+    When accessed via REST API with API key, this is treated as admin access.
+    Per-user permission checks happen in the document_lookup tool (channel flow),
+    where user_id comes from verified channel identity, not from a query param.
+    """
+    _require_init()
+
+    # Find the document
+    docs = ctx.knowledge_store.list_documents()
+    doc = next((d for d in docs if d.id == doc_id), None)
+    if not doc:
+        raise HTTPException(404, f"Document not found: {doc_id}")
+
+    file_path = ctx.knowledge_store.get_document_path(doc.filename)
+    if not file_path or not Path(file_path).exists():
+        raise HTTPException(404, "Document file not available")
+
+    from starlette.responses import FileResponse
+    return FileResponse(
+        path=file_path,
+        filename=doc.filename,
+        media_type="application/octet-stream",
+    )
 
 
 # ── Health ───────────────────────────────────────────────────────────────

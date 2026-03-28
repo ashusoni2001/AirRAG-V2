@@ -354,6 +354,38 @@ _direct_rag_enabled = False
 _no_expansion_enabled = False
 
 
+# ── Response Post-Processing ──────────────────────────────────────────────
+
+import re as _re_download
+_DOWNLOAD_PATTERN = _re_download.compile(r"\[DOWNLOAD:(.+?)\]")
+
+
+def _postprocess_for_gradio(text: str) -> str:
+    """Convert channel-agnostic [DOWNLOAD:path] markers to Gradio file links.
+
+    Only serves files within the configured documents directory to prevent
+    path traversal attacks from LLM-hallucinated paths.
+    """
+    from airrag.channels.base import validate_download_path
+
+    # Resolve allowed documents directory (use config if available, else default)
+    documents_dir = "data/documents"
+    if ctx.config and hasattr(ctx.config, "storage"):
+        documents_dir = ctx.config.storage.documents_dir
+
+    def _replace_download(match):
+        file_path = match.group(1)
+        if not validate_download_path(file_path, documents_dir):
+            log.warning(f"Blocked download outside documents dir: {file_path}")
+            return "(blocked — file outside allowed directory)"
+        if Path(file_path).exists():
+            abs_path = str(Path(file_path).resolve()).replace("\\", "/")
+            filename = Path(file_path).name
+            return f"[{filename}](/gradio_api/file={abs_path})"
+        return f"({Path(file_path).name} — file not found)"
+    return _DOWNLOAD_PATTERN.sub(_replace_download, text)
+
+
 # ── Chat Handler ─────────────────────────────────────────────────────────
 
 
@@ -410,7 +442,7 @@ async def _async_chat(message: str) -> str:
 
 def chat_handler(message: str, history: list[dict]) -> list[dict]:
     """Non-streaming fallback (kept for safety — switch back if streaming breaks)."""
-    response = _run_async(_async_chat(message))
+    response = _postprocess_for_gradio(_run_async(_async_chat(message)))
 
     history = history or []
     history.append({"role": "user", "content": message})
@@ -519,7 +551,7 @@ def chat_handler_stream(message: str, history: list[dict]):
                     prefix = ""
                     if tool_info:
                         prefix = "**Tools used:** " + " \u2192 ".join(tool_info) + "\n\n---\n\n"
-                    history[-1]["content"] = prefix + event.data
+                    history[-1]["content"] = prefix + _postprocess_for_gradio(event.data)
                     yield history, ""
 
             elif event.type == EventType.ERROR:
@@ -542,6 +574,13 @@ def chat_handler_stream(message: str, history: list[dict]):
             history[-1]["content"] = f"**Error ({error_type}):** {error_msg}"
         yield history, ""
         return
+
+    # Post-process download markers in streamed content
+    if history and history[-1]["content"]:
+        processed = _postprocess_for_gradio(history[-1]["content"])
+        if processed != history[-1]["content"]:
+            history[-1]["content"] = processed
+            yield history, ""
 
     # Safety: if nothing was ever streamed or returned
     if not history[-1]["content"] or history[-1]["content"].endswith(" ..."):
@@ -767,6 +806,13 @@ def chat_handler_direct_rag(message: str, history: list[dict]):
             final_content = ctx.engine._make_sources_clickable(final_content)
             history[-1]["content"] = final_content
             yield history, ""
+
+        # Step 5: Post-process download markers for Gradio
+        if history and history[-1]["content"]:
+            processed = _postprocess_for_gradio(history[-1]["content"])
+            if processed != history[-1]["content"]:
+                history[-1]["content"] = processed
+                yield history, ""
 
         # Persist the turn
         if current_session_id:

@@ -270,3 +270,100 @@ class TestMemories:
         assert len(u2) == 1
         assert u1[0].fact == "Fact for user1"
         assert u2[0].fact == "Fact for user2"
+
+
+class TestUsers:
+    def test_create_user(self, store):
+        user = store.create_user("u1", role="admin", display_name="Alice")
+        assert user.user_id == "u1"
+        assert user.role.value == "admin"
+        assert user.display_name == "Alice"
+        assert user.is_active is True
+
+    def test_get_user(self, store):
+        store.create_user("u1", role="employee", display_name="Bob")
+        user = store.get_user("u1")
+        assert user is not None
+        assert user.user_id == "u1"
+        assert user.role.value == "employee"
+
+    def test_get_user_not_found(self, store):
+        assert store.get_user("nonexistent") is None
+
+    def test_get_user_by_channel(self, store):
+        store.create_user(
+            "wa_123", role="employee", channel="whatsapp", channel_user_id="919876543210",
+        )
+        user = store.get_user_by_channel("whatsapp", "919876543210")
+        assert user is not None
+        assert user.user_id == "wa_123"
+
+    def test_get_user_by_channel_not_found(self, store):
+        assert store.get_user_by_channel("telegram", "unknown") is None
+
+    def test_update_user_role(self, store):
+        store.create_user("u1", role="employee")
+        updated = store.update_user_role("u1", "admin")
+        assert updated is True
+        user = store.get_user("u1")
+        assert user.role.value == "admin"
+
+    def test_update_user_role_not_found(self, store):
+        assert store.update_user_role("nonexistent", "admin") is False
+
+    def test_get_or_create_user_creates(self, store):
+        user = store.get_or_create_user("whatsapp", "919876543210", display_name="Test")
+        assert user.user_id == "whatsapp_919876543210"
+        assert user.role.value == "employee"
+        assert user.channel == "whatsapp"
+
+    def test_get_or_create_user_returns_existing(self, store):
+        store.create_user(
+            "wa_919876543210", role="admin", channel="whatsapp", channel_user_id="919876543210",
+        )
+        user = store.get_or_create_user("whatsapp", "919876543210")
+        assert user.role.value == "admin"  # existing, not overwritten to employee
+
+
+class TestDocumentPermissions:
+    def test_has_permission_false_by_default(self, store):
+        store.create_user("u1")
+        assert store.has_document_permission("u1", doc_id=1) is False
+
+    def test_grant_permission(self, store):
+        store.create_user("u1")
+        store.grant_document_permission("u1", doc_id=5, granted_by="admin1")
+        assert store.has_document_permission("u1", doc_id=5) is True
+
+    def test_grant_is_per_document(self, store):
+        store.create_user("u1")
+        store.grant_document_permission("u1", doc_id=5, granted_by="admin1")
+        assert store.has_document_permission("u1", doc_id=5) is True
+        assert store.has_document_permission("u1", doc_id=6) is False
+
+    def test_revoke_permission(self, store):
+        store.create_user("u1")
+        store.grant_document_permission("u1", doc_id=5, granted_by="admin1")
+        store.revoke_document_permission("u1", doc_id=5)
+        assert store.has_document_permission("u1", doc_id=5) is False
+
+    def test_grant_idempotent(self, store):
+        store.create_user("u1")
+        store.grant_document_permission("u1", doc_id=5, granted_by="admin1")
+        store.grant_document_permission("u1", doc_id=5, granted_by="admin2")
+        assert store.has_document_permission("u1", doc_id=5) is True
+
+    def test_list_user_permissions(self, store):
+        store.create_user("u1")
+        store.grant_document_permission("u1", doc_id=3, granted_by="admin")
+        store.grant_document_permission("u1", doc_id=7, granted_by="admin")
+        store.grant_document_permission("u1", doc_id=10, granted_by="admin")
+        perms = store.list_user_permissions("u1")
+        assert sorted(perms) == [3, 7, 10]
+
+    def test_permissions_isolated_by_user(self, store):
+        store.create_user("u1")
+        store.create_user("u2")
+        store.grant_document_permission("u1", doc_id=5, granted_by="admin")
+        assert store.has_document_permission("u1", doc_id=5) is True
+        assert store.has_document_permission("u2", doc_id=5) is False

@@ -75,3 +75,32 @@ class MemoryInfo(BaseModel):
     category: str
     confidence: float
     created_at: str = ""
+
+
+# ── Admin Models ─────────────────────────────────────────────────────────
+
+
+class UserInfo(BaseModel):
+    user_id: str
+    role: str
+    display_name: str = ""
+    channel: str = ""
+    channel_user_id: str = ""
+    is_active: bool = True
+    created_at: str = ""
+
+
+class UpdateRoleRequest(BaseModel):
+    role: Literal["admin", "employee"] = Field(
+        ..., description="New role for the user",
+    )
+
+
+class GrantPermissionRequest(BaseModel):
+    user_id: str = Field(..., description="User to grant permission to", max_length=100)
+    doc_id: int = Field(..., description="Document ID to grant access to")
+
+
+class RevokePermissionRequest(BaseModel):
+    user_id: str = Field(..., description="User to revoke permission from", max_length=100)
+    doc_id: int = Field(..., description="Document ID to revoke access for")

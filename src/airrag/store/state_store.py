@@ -129,6 +129,37 @@ class StateStore:
 
             CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts
                 USING fts5(fact, content='memories', content_rowid='memory_id');
+
+            CREATE TABLE IF NOT EXISTS users (
+                user_id TEXT PRIMARY KEY,
+                display_name TEXT DEFAULT '',
+                role TEXT NOT NULL DEFAULT 'employee',
+                channel TEXT DEFAULT '',
+                channel_user_id TEXT DEFAULT '',
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_users_channel
+                ON users(channel, channel_user_id);
+
+            CREATE TABLE IF NOT EXISTS document_permissions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL,
+                doc_id INTEGER NOT NULL,
+                can_download INTEGER NOT NULL DEFAULT 0,
+                granted_by TEXT DEFAULT '',
+                granted_at TEXT NOT NULL DEFAULT (datetime('now')),
+                FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_doc_perms_user
+                ON document_permissions(user_id);
+            CREATE INDEX IF NOT EXISTS idx_doc_perms_doc
+                ON document_permissions(doc_id);
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_doc_perms_user_doc
+                ON document_permissions(user_id, doc_id);
         """)
 
         # sqlite-vec table for memory embeddings
@@ -144,23 +175,19 @@ class StateStore:
 
     # ── Sessions ───────────────────────────────────────────────────────────
 
-    def create_session(self, user_id: str, title: str = "") -> Session:
-        session_id = f"sess_{uuid.uuid4().hex[:12]}"
+    def create_session(self, user_id: str, title: str = "", session_id: str = "") -> Session:
+        if not session_id:
+            session_id = f"sess_{uuid.uuid4().hex[:12]}"
         now = _now_iso()
         with self._write_lock:
             self.conn.execute(
-                "INSERT INTO sessions (session_id, user_id, title, created_at, updated_at) "
+                "INSERT OR IGNORE INTO sessions (session_id, user_id, title, created_at, updated_at) "
                 "VALUES (?, ?, ?, ?, ?)",
                 (session_id, user_id, title, now, now),
             )
             self.conn.commit()
-        return Session(
-            session_id=session_id,
-            user_id=user_id,
-            title=title,
-            created_at=now,
-            updated_at=now,
-        )
+        # Return the session (whether newly created or already existing)
+        return self.get_session(session_id)
 
     def get_session(self, session_id: str) -> Session | None:
         row = self.conn.execute(
@@ -485,6 +512,178 @@ class StateStore:
         if active_only:
             sql += " AND is_active = 1"
         return self.conn.execute(sql, params).fetchone()[0]
+
+
+    # ── Users ──────────────────────────────────────────────────────────────
+
+    def get_user(self, user_id: str) -> "User | None":
+        """Get a user by internal user_id."""
+        from airrag.auth.models import Role, User
+
+        row = self.conn.execute(
+            "SELECT * FROM users WHERE user_id = ?", (user_id,)
+        ).fetchone()
+        if not row:
+            return None
+        return User(
+            user_id=row["user_id"],
+            role=Role(row["role"]),
+            display_name=row["display_name"],
+            channel=row["channel"],
+            channel_user_id=row["channel_user_id"],
+            is_active=bool(row["is_active"]),
+            created_at=row["created_at"],
+            updated_at=row["updated_at"],
+        )
+
+    def get_user_by_channel(self, channel: str, channel_user_id: str) -> "User | None":
+        """Look up a user by their channel-specific ID (phone number, chat_id)."""
+        from airrag.auth.models import Role, User
+
+        row = self.conn.execute(
+            "SELECT * FROM users WHERE channel = ? AND channel_user_id = ?",
+            (channel, channel_user_id),
+        ).fetchone()
+        if not row:
+            return None
+        return User(
+            user_id=row["user_id"],
+            role=Role(row["role"]),
+            display_name=row["display_name"],
+            channel=row["channel"],
+            channel_user_id=row["channel_user_id"],
+            is_active=bool(row["is_active"]),
+            created_at=row["created_at"],
+            updated_at=row["updated_at"],
+        )
+
+    def create_user(
+        self,
+        user_id: str,
+        role: str = "employee",
+        display_name: str = "",
+        channel: str = "",
+        channel_user_id: str = "",
+    ) -> "User":
+        """Create a new user. Returns the created User."""
+        from airrag.auth.models import Role, User
+
+        now = _now_iso()
+        with self._write_lock:
+            self.conn.execute(
+                "INSERT INTO users (user_id, role, display_name, channel, channel_user_id, "
+                "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (user_id, role, display_name, channel, channel_user_id, now, now),
+            )
+            self.conn.commit()
+        log.info(f"Created user: {user_id} role={role} channel={channel}")
+        return User(
+            user_id=user_id,
+            role=Role(role),
+            display_name=display_name,
+            channel=channel,
+            channel_user_id=channel_user_id,
+            is_active=True,
+            created_at=now,
+            updated_at=now,
+        )
+
+    def update_user_role(self, user_id: str, new_role: str) -> bool:
+        """Update a user's role. Returns True if user was found and updated."""
+        now = _now_iso()
+        with self._write_lock:
+            cursor = self.conn.execute(
+                "UPDATE users SET role = ?, updated_at = ? WHERE user_id = ?",
+                (new_role, now, user_id),
+            )
+            self.conn.commit()
+        updated = cursor.rowcount > 0
+        if updated:
+            log.info(f"Updated user {user_id} role to {new_role}")
+        return updated
+
+    def get_or_create_user(
+        self,
+        channel: str,
+        channel_user_id: str,
+        display_name: str = "",
+    ) -> "User":
+        """Look up user by channel ID. Auto-create as employee if not found.
+
+        Safe under concurrent access: if two requests race to create the same
+        user, the second INSERT hits a PRIMARY KEY conflict and we fall back
+        to a GET.
+        """
+        user = self.get_user_by_channel(channel, channel_user_id)
+        if user:
+            return user
+        # Auto-register with a deterministic user_id based on channel
+        user_id = f"{channel}_{channel_user_id}"
+        try:
+            return self.create_user(
+                user_id=user_id,
+                role="employee",
+                display_name=display_name,
+                channel=channel,
+                channel_user_id=channel_user_id,
+            )
+        except sqlite3.IntegrityError:
+            # Concurrent create — the other request won the race
+            user = self.get_user_by_channel(channel, channel_user_id)
+            if user:
+                return user
+            # PK conflict with different channel — look up by user_id directly
+            user = self.get_user(user_id)
+            if user:
+                return user
+            raise  # Unexpected — re-raise
+
+    # ── Document Permissions ──────────────────────────────────────────────
+
+    def has_document_permission(self, user_id: str, doc_id: int) -> bool:
+        """Check if user has explicit download permission for a document."""
+        row = self.conn.execute(
+            "SELECT can_download FROM document_permissions "
+            "WHERE user_id = ? AND doc_id = ?",
+            (user_id, doc_id),
+        ).fetchone()
+        return bool(row and row["can_download"])
+
+    def grant_document_permission(
+        self, user_id: str, doc_id: int, granted_by: str,
+    ) -> None:
+        """Grant download permission for a document to a user."""
+        now = _now_iso()
+        with self._write_lock:
+            self.conn.execute(
+                "INSERT INTO document_permissions (user_id, doc_id, can_download, granted_by, granted_at) "
+                "VALUES (?, ?, 1, ?, ?) "
+                "ON CONFLICT(user_id, doc_id) DO UPDATE SET "
+                "can_download = 1, granted_by = excluded.granted_by, granted_at = excluded.granted_at",
+                (user_id, doc_id, granted_by, now),
+            )
+            self.conn.commit()
+        log.info(f"Granted download permission: user={user_id} doc={doc_id} by={granted_by}")
+
+    def revoke_document_permission(self, user_id: str, doc_id: int) -> None:
+        """Revoke download permission for a document from a user."""
+        with self._write_lock:
+            self.conn.execute(
+                "UPDATE document_permissions SET can_download = 0 "
+                "WHERE user_id = ? AND doc_id = ?",
+                (user_id, doc_id),
+            )
+            self.conn.commit()
+        log.info(f"Revoked download permission: user={user_id} doc={doc_id}")
+
+    def list_user_permissions(self, user_id: str) -> list[int]:
+        """Get list of doc_ids the user has download permission for."""
+        rows = self.conn.execute(
+            "SELECT doc_id FROM document_permissions "
+            "WHERE user_id = ? AND can_download = 1",
+            (user_id,),
+        ).fetchall()
+        return [r["doc_id"] for r in rows]
 
 
 def _row_to_memory(r) -> Memory:

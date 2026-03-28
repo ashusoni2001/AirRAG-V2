@@ -1,0 +1,2 @@
+import pathlib
+# generator script

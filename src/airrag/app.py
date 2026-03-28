@@ -33,6 +33,10 @@ class ApplicationContext:
         self.memory_manager = None  # MemoryManager
         self._initialized = False
         self._rag_pipeline = None  # Shared RAGSearchPipeline
+        self._graph_store = None  # GraphStore (knowledge graph)
+        # Per-channel LLM provider support
+        self._llm_pool: dict[str, "LLMClient"] = {}  # provider -> LLMClient
+        self._channel_providers: dict[str, str] = {}  # channel -> provider name
         # BGEM3 full-capacity pipeline (separate flow)
         self._bgem3_store = None  # BGEM3Store
         self._bgem3_embedder = None  # BGEM3Embedder
@@ -42,6 +46,44 @@ class ApplicationContext:
     @property
     def initialized(self) -> bool:
         return self._initialized
+
+    async def get_llm_for_channel(self, channel: str) -> "LLMClient":
+        """Get the LLM client for a specific channel.
+
+        Each channel can have its own provider (set via --provider command).
+        Returns the channel-specific LLM, or the default if no override.
+        """
+        provider = self._channel_providers.get(channel)
+        if not provider:
+            return self.llm_client  # default
+
+        if provider not in self._llm_pool:
+            # Lazy-create a new LLM client for this provider
+            from airrag.llm.client import LLMClient
+            client = LLMClient(self.config)
+            client._provider = provider  # override the provider
+            await client.initialize()
+            self._llm_pool[provider] = client
+            log.info(f"Created LLM client for channel override: {channel} → {provider}")
+
+        return self._llm_pool[provider]
+
+    def set_channel_provider(self, channel: str, provider: str) -> str:
+        """Set the LLM provider for a specific channel.
+
+        Returns status message.
+        """
+        valid = ("openai", "anthropic", "ollama", "local")
+        if provider not in valid:
+            return f"Invalid provider '{provider}'. Valid: {', '.join(valid)}"
+
+        self._channel_providers[channel] = provider
+        log.info(f"Channel '{channel}' provider set to '{provider}'")
+        return f"Provider switched to **{provider}** for this channel."
+
+    def get_channel_provider(self, channel: str) -> str:
+        """Get the current provider for a channel."""
+        return self._channel_providers.get(channel, self.config.llm.provider if self.config else "unknown")
 
     async def initialize(self, provider: str, config_path: Path | None = None) -> str:
         """Initialize or reinitialize the full system.
@@ -153,8 +195,32 @@ class ApplicationContext:
         history_tool = create_conversation_history_tool(self.state_store, "default_user")
         clarify_tool = create_clarify_tool()
 
+        # Document lookup tool (permission-gated download links)
+        from airrag.tools.document_lookup import create_document_lookup_tool
+        doc_lookup_tool = create_document_lookup_tool(self.knowledge_store, self.state_store)
+
+        # Knowledge graph (load from disk if exists)
+        from airrag.graph.store import GraphStore
+        if self._graph_store is None:
+            kb_path = Path(self.config.storage.knowledge_db)
+            graph_path = str(kb_path.parent / "knowledge_graph.json")
+            self._graph_store = GraphStore(persist_path=graph_path)
+            if self._graph_store.load():
+                log.info(
+                    f"Knowledge graph loaded: {self._graph_store.node_count} entities, "
+                    f"{self._graph_store.edge_count} relationships"
+                )
+
         self.engine.register_tool(rag_tool)
         self.engine.register_tool(analyze_tool)
+        self.engine.register_tool(doc_lookup_tool)
+
+        # Only register graph_search if the graph has data
+        if self._graph_store.node_count > 0:
+            from airrag.tools.graph_search import create_graph_search_tool
+            graph_tool = create_graph_search_tool(self._graph_store)
+            self.engine.register_tool(graph_tool)
+
         self.engine.register_tool(memory_tool)
         self.engine.register_tool(history_tool)
         self.engine.register_tool(clarify_tool)
@@ -284,5 +350,8 @@ class ApplicationContext:
         self.indexer = None
         self.memory_manager = None
         self._rag_pipeline = None
+        if self._graph_store:
+            self._graph_store.save()  # persist any in-memory changes
+            self._graph_store = None
         self._initialized = False
         log.info("Application shutdown complete")

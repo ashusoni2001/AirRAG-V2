@@ -107,6 +107,7 @@ class ConversationEngine:
         user_id: str,
         user_message: str,
         memories: list[Memory] | None = None,
+        llm_override: "LLMClient | None" = None,
     ) -> AsyncIterator[TurnEvent]:
         """Execute one conversational turn. Yields TurnEvents.
 
@@ -115,15 +116,17 @@ class ConversationEngine:
         2. Call LLM
         3. If LLM wants tools → execute tools → feed results back → go to 2
         4. If LLM gives final response → yield it → done
+
+        Args:
+            llm_override: Optional per-call LLM client (for per-channel provider switching).
+                          If None, uses the engine's default self._llm.
         """
-        # Ensure session exists
+        llm = llm_override or self._llm
+        # Ensure session exists — preserve the requested session_id
         session = self._state_store.get_session(session_id)
         if not session:
-            session = self._state_store.create_session(user_id)
+            session = self._state_store.create_session(user_id, session_id=session_id)
             session_id = session.session_id
-
-        # Store user_id for tool context injection (e.g. memory_recall)
-        self._current_user_id = user_id
 
         # Save user turn
         self._state_store.add_turn(session_id, "user", user_message)
@@ -144,18 +147,20 @@ class ConversationEngine:
         if history and history[-1].role == "user" and history[-1].content == user_message:
             history = history[:-1]
 
-        # Build context
+        # Build context with dynamic tools list
+        tool_info = [(t.name, t.description.split(".")[0]) for t in self._tools.values()]
         messages = build_context(
             config=self._config.conversation,
             history_turns=history,
             user_message=user_message,
             memories=memories,
-            max_context_tokens=self._llm.capabilities.max_context,
+            max_context_tokens=llm.capabilities.max_context,
+            tool_names_and_descriptions=tool_info,
         )
 
         # Tool definitions for LLM
         tool_defs = None
-        if self._tools and self._llm.capabilities.tool_use:
+        if self._tools and llm.capabilities.tool_use:
             tool_defs = [t.to_openai_dict() for t in self._tools.values()]
 
         # ReAct loop
@@ -167,7 +172,7 @@ class ConversationEngine:
         for iteration in range(max_iterations):
             log.info(f"Agent iteration {iteration + 1}/{max_iterations} — sending {len(messages)} messages to LLM")
 
-            response = await self._llm.chat(messages, tools=tool_defs)
+            response = await llm.chat(messages, tools=tool_defs)
 
             log.info(
                 f"LLM response: {response.prompt_tokens}pt/{response.completion_tokens}ct, "
@@ -192,7 +197,7 @@ class ConversationEngine:
 
                 # Execute each tool
                 for tc in response.tool_calls:
-                    result = await self._execute_tool(tc)
+                    result = await self._execute_tool(tc, user_id)
                     yield TurnEvent(type=EventType.TOOL_RESULT, data={
                         "tool": tc.name, "result": result[:500]  # truncate for event
                     })
@@ -218,6 +223,7 @@ class ConversationEngine:
 
                 # Append collected sources if the LLM didn't include them
                 final_response = self._ensure_sources(final_response, collected_sources)
+                final_response = self._strip_uncertain_tag(final_response)
                 yield TurnEvent(type=EventType.RESPONSE, data=final_response)
                 break
         else:
@@ -225,6 +231,7 @@ class ConversationEngine:
             if not final_response:
                 final_response = (response.content if response else "") or "I've reached my reasoning limit for this query. Here's what I found so far."
             final_response = self._ensure_sources(final_response, collected_sources)
+            final_response = self._strip_uncertain_tag(final_response)
             yield TurnEvent(type=EventType.RESPONSE, data=final_response)
 
         # Save assistant response
@@ -253,6 +260,7 @@ class ConversationEngine:
         user_id: str,
         user_message: str,
         memories: list[Memory] | None = None,
+        llm_override: "LLMClient | None" = None,
     ) -> AsyncIterator[TurnEvent]:
         """Streaming variant: yields TOKEN events as they arrive from the LLM.
 
@@ -262,12 +270,13 @@ class ConversationEngine:
         """
         from airrag.types import LLMResponse
 
+        llm = llm_override or self._llm
+
         session = self._state_store.get_session(session_id)
         if not session:
-            session = self._state_store.create_session(user_id)
+            session = self._state_store.create_session(user_id, session_id=session_id)
             session_id = session.session_id
 
-        self._current_user_id = user_id
         self._state_store.add_turn(session_id, "user", user_message)
 
         # Retrieve relevant memories (Phase 3)
@@ -283,16 +292,18 @@ class ConversationEngine:
         if history and history[-1].role == "user" and history[-1].content == user_message:
             history = history[:-1]
 
+        tool_info = [(t.name, t.description.split(".")[0]) for t in self._tools.values()]
         messages = build_context(
             config=self._config.conversation,
             history_turns=history,
             user_message=user_message,
             memories=memories,
-            max_context_tokens=self._llm.capabilities.max_context,
+            max_context_tokens=llm.capabilities.max_context,
+            tool_names_and_descriptions=tool_info,
         )
 
         tool_defs = None
-        if self._tools and self._llm.capabilities.tool_use:
+        if self._tools and llm.capabilities.tool_use:
             tool_defs = [t.to_openai_dict() for t in self._tools.values()]
 
         max_iterations = max(1, self._config.conversation.max_agent_iterations)
@@ -319,7 +330,7 @@ class ConversationEngine:
                     f"— streaming final answer ({len(messages)} messages)"
                 )
                 response = None
-                async for item in self._llm.chat_stream_full(
+                async for item in llm.chat_stream_full(
                     messages, tools=tool_defs,
                 ):
                     if isinstance(item, str):
@@ -350,7 +361,7 @@ class ConversationEngine:
                         tool_calls=response.tool_calls,
                     ))
                     for tc in response.tool_calls:
-                        result = await self._execute_tool(tc)
+                        result = await self._execute_tool(tc, user_id)
                         yield TurnEvent(type=EventType.TOOL_RESULT, data={
                             "tool": tc.name, "result": result[:500],
                         })
@@ -376,6 +387,7 @@ class ConversationEngine:
                     yield TurnEvent(type=EventType.TOKEN, data=extra)
                     final_response = with_sources
 
+                final_response = self._strip_uncertain_tag(final_response)
                 yield TurnEvent(
                     type=EventType.RESPONSE, data=final_response,
                 )
@@ -386,7 +398,7 @@ class ConversationEngine:
                 f"[stream] Agent iteration {iteration + 1}/{max_iterations} "
                 f"— probing for tool calls ({len(messages)} messages)"
             )
-            response = await self._llm.chat(messages, tools=tool_defs)
+            response = await llm.chat(messages, tools=tool_defs)
 
             log.info(
                 f"[stream] LLM probe: tool_calls={len(response.tool_calls)}, "
@@ -406,7 +418,7 @@ class ConversationEngine:
                 ))
 
                 for tc in response.tool_calls:
-                    result = await self._execute_tool(tc)
+                    result = await self._execute_tool(tc, user_id)
                     yield TurnEvent(type=EventType.TOOL_RESULT, data={
                         "tool": tc.name, "result": result[:500],
                     })
@@ -426,6 +438,7 @@ class ConversationEngine:
             final_response = self._ensure_sources(
                 final_response, collected_sources,
             )
+            final_response = self._strip_uncertain_tag(final_response)
             yield TurnEvent(type=EventType.RESPONSE, data=final_response)
             break
         else:
@@ -438,11 +451,16 @@ class ConversationEngine:
             final_response = self._ensure_sources(
                 final_response, collected_sources,
             )
+            final_response = self._strip_uncertain_tag(final_response)
             yield TurnEvent(type=EventType.RESPONSE, data=final_response)
 
         # Persist
+        token_count = 0
+        if response is not None:
+            token_count = (response.prompt_tokens or 0) + (response.completion_tokens or 0)
         self._state_store.add_turn(
             session_id, "assistant", final_response,
+            token_count=token_count,
         )
 
         if not session.title and user_message:
@@ -460,6 +478,15 @@ class ConversationEngine:
 
     # ── Self-Reflection ─────────────────────────────────────────────────────
 
+    # Structured uncertainty tag (language-agnostic, set via system prompt)
+    _UNCERTAIN_TAG = "[UNCERTAIN]"
+
+    @staticmethod
+    def _strip_uncertain_tag(text: str) -> str:
+        """Remove [UNCERTAIN] tag from response before showing to user."""
+        return text.replace("[UNCERTAIN]", "").strip()
+
+    # Fallback English markers (for models that don't follow the tag instruction)
     _UNCERTAINTY_MARKERS = (
         "i'm not sure", "i don't have", "i couldn't find",
         "no relevant information", "i don't know",
@@ -472,7 +499,7 @@ class ConversationEngine:
 
         Only reflects once (on iteration 0 after first tool use or direct answer)
         to avoid infinite loops. Triggers when the response shows uncertainty
-        or is very short despite a substantive query.
+        via the [UNCERTAIN] tag or fallback English markers.
         """
         if iteration > 0:
             return False  # Only reflect once
@@ -480,6 +507,11 @@ class ConversationEngine:
         if not response or len(response.strip()) < 20:
             return False  # Nothing meaningful to reflect on
 
+        # Check structured tag first (language-agnostic)
+        if self._UNCERTAIN_TAG in response:
+            return True
+
+        # Fallback: English markers
         response_lower = response.lower()
         for marker in self._UNCERTAINTY_MARKERS:
             if marker in response_lower:
@@ -490,13 +522,18 @@ class ConversationEngine:
     @staticmethod
     def _build_reflection_prompt(user_question: str, initial_answer: str) -> str:
         """Build a reflection prompt that asks the agent to improve its answer."""
+        # Use f-string instead of .format() to avoid KeyError on user input
+        # containing curly braces (e.g., "What is {key} in the config?")
+        q = user_question[:200]
         return (
-            "**Self-check:** Review your answer above. "
-            "The user asked: \"{}\"\n\n"
-            "Is your answer complete and accurate? If not, try searching again "
-            "with different keywords or a rephrased query. If you truly cannot find "
-            "the information, say so clearly and suggest what the user could try."
-        ).format(user_question[:200])
+            f"**Self-check:** Review your answer above. "
+            f"The user asked: \"{q}\"\n\n"
+            f"If this is a question about the organization's documents or knowledge base, "
+            f"try searching again with different keywords or a rephrased query. "
+            f"If this is a general knowledge question, do your best to answer from your "
+            f"own knowledge. If you truly cannot find or provide the information, "
+            f"say so clearly."
+        )
 
     @staticmethod
     def _on_memory_task_done(task: asyncio.Task) -> None:
@@ -623,8 +660,14 @@ class ConversationEngine:
 
     # ── Tool Execution ─────────────────────────────────────────────────────
 
-    async def _execute_tool(self, tool_call: ToolCall) -> str:
-        """Execute a tool call and return its result as a string."""
+    async def _execute_tool(self, tool_call: ToolCall, user_id: str) -> str:
+        """Execute a tool call and return its result as a string.
+
+        Args:
+            tool_call: The tool call to execute.
+            user_id: The requesting user's ID, passed explicitly to avoid
+                     race conditions on the shared engine singleton.
+        """
         import time
         tool = self._tools.get(tool_call.name)
         if not tool:
@@ -635,8 +678,7 @@ class ConversationEngine:
             t0 = time.perf_counter()
             # Inject context kwargs (e.g. _user_id) so tools can access per-request state
             kwargs = dict(tool_call.arguments)
-            if hasattr(self, "_current_user_id"):
-                kwargs["_user_id"] = self._current_user_id
+            kwargs["_user_id"] = user_id
             result = await tool.handler(**kwargs)
             elapsed = time.perf_counter() - t0
             result_str = str(result)
