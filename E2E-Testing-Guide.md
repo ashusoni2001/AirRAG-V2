@@ -157,6 +157,18 @@ Expected response: `{"ok":true,"result":true,"description":"Webhook was deleted"
 
 **Note**: Webhook mode is still available via the FastAPI endpoint (`POST /webhooks/telegram`) for production deployments behind a reverse proxy, but for local development and testing, polling mode is simpler and requires no public URL.
 
+### Model Preflight & Air-Gapped Mode
+
+On startup, `run.py` checks if all required HuggingFace models are cached locally:
+- `BAAI/bge-m3` (embedder)
+- `BAAI/bge-reranker-v2-m3` (reranker)
+- `Systran/faster-whisper-small` (voice ASR)
+
+If all models are cached → **air-gapped mode** activates (`HF_HUB_OFFLINE=1`). No network calls to HuggingFace.
+If any model is missing → downloads proceed during initialization → air-gapped mode activates after init.
+
+First startup may take 5-30 minutes for model downloads (~4 GB total). Subsequent starts are instant.
+
 ### 1.7 Starting the Server
 
 **Option D (RECOMMENDED): Unified Launcher**
@@ -166,6 +178,8 @@ cd A:\ML_WORK\ML_WORK\AirRag-v2
 python run.py --provider ollama                    # All channels + Gradio UI
 python run.py --provider ollama --no-ui            # Telegram only (no Gradio)
 python run.py --provider ollama --no-telegram      # Gradio only (no Telegram)
+python run.py --provider ollama --no-api           # No REST API server
+python run.py --provider ollama --api-port 9000    # Custom API port (default: 8000)
 ```
 
 This boots Telegram polling + Gradio UI + the conversation engine in a single process with a shared `ApplicationContext`. The `.env` file is auto-loaded. This is the recommended way to run the full system for testing.
@@ -229,6 +243,8 @@ Expected response (fields may vary):
   "documents": 23,
   "chunks": 4500
 }
+
+> **Small-model mode (context < 16,384 tokens):** Only 3 essential tools are registered: `rag_search`, `document_lookup`, `ask_clarification`. Non-essential tools (`analyze_data`, `memory_recall`, `conversation_history`) are skipped to improve tool-calling reliability. This is automatic — no configuration needed.
 ```
 
 **Key checks:**
@@ -327,8 +343,8 @@ Can you find the testing.pdf document for me?
 - The LLM calls `document_lookup` with a query like `"testing.pdf"` or `"testing"`.
 - Server log shows: `Tool call: document_lookup({"query": "testing"})`.
 - The response lists the document metadata: filename, type (PDF), pages, size.
-- Since the default Gradio user is `default_user` with no explicit role assignment, the user_id `default_user` will be looked up in the users table. If no user row exists, `get_user()` returns `None` and the tool treats the role as `"employee"`.
-- The response shows: `(Download requires permission -- contact your admin)` because the default user is an employee without explicit download permission.
+- The Gradio UI uses `current_user_id = "admin"`. The user_id `admin` will be looked up in the users table. If no user row exists, `get_user()` returns `None` and the tool treats the role as `"employee"`.
+- However, if the `admin` user exists with `role=admin`, admins bypass permission checks and the download link will appear immediately. To test the employee permission flow, create a separate employee user or test via the REST API with a non-admin user_id.
 
 **What to check if it fails:**
 - If `rag_search` is called instead of `document_lookup`: the LLM confused "find a document" with "search document content." Check the tool description in the system prompt. The prompt says: "Document requests ("send me the GST file", ...) -> Use `document_lookup`".
@@ -336,7 +352,7 @@ Can you find the testing.pdf document for me?
 
 ### Test 2.5: Employee Permission Denied (No Download Link)
 
-This test continues from Test 2.4. The `default_user` in Gradio is an employee.
+This test continues from Test 2.4. The Gradio UI uses `current_user_id = "admin"`. If the `admin` user has admin role, this test must be run via the REST API with a non-admin user_id to observe the permission denial.
 
 **Input message:**
 ```
@@ -374,11 +390,11 @@ conn.close()
 "
 ```
 
-Expected: The `default_user` either does not exist in the users table (treated as employee) or has `role = 'employee'`. The `document_permissions` table has no rows for this user.
+Expected: The Gradio user is `admin` (not `default_user`). If testing the employee permission flow, use the REST API with a non-admin user_id such as `test_employee`. That user either does not exist in the users table (treated as employee) or has `role = 'employee'`. The `document_permissions` table has no rows for this user.
 
 ### Test 2.6: Admin Grants Permission via API
 
-Now we grant the `default_user` download permission for the testing.pdf document. First, find the document ID:
+Now we grant download permission for the testing.pdf document. Note: The Gradio UI uses `current_user_id = "admin"` (not `default_user`). The API examples below use `test_employee` as a non-admin user to demonstrate the permission flow. First, find the document ID:
 
 ```bash
 curl http://localhost:8000/documents \
@@ -387,13 +403,13 @@ curl http://localhost:8000/documents \
 
 Note the `id` field for `testing.pdf` (e.g., `id: 1`). Then:
 
-**Step 1: Create the user if it doesn't exist:**
+**Step 1: Create a test employee user if it doesn't exist:**
 
-The Gradio UI uses `default_user` as user_id. The user may not exist in the users table yet (the state_store auto-creates users only for channel flows via `get_or_create_user`). For the API permission flow, the user must exist.
+The Gradio UI uses `current_user_id = "admin"` (admins bypass permission checks). To test the employee permission flow via the REST API, create a separate employee user.
 
 ```bash
 # Check if user exists
-curl http://localhost:8000/admin/users/default_user \
+curl http://localhost:8000/admin/users/test_employee \
   -H "X-API-Key: test-admin-key-2026"
 ```
 
@@ -405,7 +421,7 @@ from airrag.store.state_store import StateStore
 store = StateStore('data/state.db')
 store.connect()
 try:
-    store.create_user('default_user', role='employee', display_name='Test User', channel='web')
+    store.create_user('test_employee', role='employee', display_name='Test User', channel='web')
     print('User created')
 except Exception as e:
     print(f'User may already exist: {e}')
@@ -419,23 +435,23 @@ store.close()
 curl -X POST http://localhost:8000/admin/permissions/grant \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-admin-key-2026" \
-  -d '{"user_id": "default_user", "doc_id": 1}'
+  -d '{"user_id": "test_employee", "doc_id": 1}'
 ```
 
 Expected response:
 
 ```json
-{"status": "granted", "user_id": "default_user", "doc_id": 1}
+{"status": "granted", "user_id": "test_employee", "doc_id": 1}
 ```
 
 **Step 3: Verify permission was stored:**
 
 ```bash
-curl http://localhost:8000/admin/users/default_user/permissions \
+curl http://localhost:8000/admin/users/test_employee/permissions \
   -H "X-API-Key: test-admin-key-2026"
 ```
 
-Expected: `{"user_id": "default_user", "permitted_doc_ids": [1]}`
+Expected: `{"user_id": "test_employee", "permitted_doc_ids": [1]}`
 
 ### Test 2.7: Employee Retries (Now Gets Download Link)
 
@@ -453,7 +469,7 @@ I need to download the testing.pdf file
 - The raw tool output (visible in server logs) contains: `[DOWNLOAD:A:/ML_WORK/ML_WORK/AirRag-v2/data/documents/testing.pdf]` (or similar absolute path with forward slashes).
 
 **What to check if it fails:**
-- If the tool still says "Download requires permission": the user_id passed to `_execute_tool` is not `default_user`. Check `engine.py` line 672: `kwargs["_user_id"] = user_id`. In the Gradio UI, verify `current_user_id` is `"default_user"`.
+- If the tool still says "Download requires permission": the user_id passed to `_execute_tool` does not have permission. Check `engine.py` line 672: `kwargs["_user_id"] = user_id`. In the Gradio UI, `current_user_id` is `"admin"` (admins bypass permission checks). For the REST API, verify the user_id in the request matches the user granted permission.
 - If the link appears but is not clickable in Gradio: this is the known "Direct RAG citations: PARTIAL" issue listed as P1 in the priority list. The `_make_ref_clickable` method in `engine.py` generates `/gradio_api/file=<path>` URLs, but `[DOWNLOAD:]` markers from `document_lookup` use a different format. This is expected behavior -- the download path is present in the text.
 
 ### Test 2.8: Ambiguous Query (Edge Case)
@@ -506,6 +522,8 @@ How many pages does it have?
 
 **What to check if it fails:**
 - If the LLM says "What are you referring to?": the history is not being passed correctly. Check that `build_context()` is receiving `history_turns` with the previous exchange.
+
+> **Provider-aware context (Session 23):** The system now adapts context assembly to the model's context window. For small models (<=8K context), history is capped at ~10 turns and tool definitions are counted in the token budget. The formula is: `available = max_context - system_prompt - tool_tokens - generation_reserve(1500)`.
 
 ### Test 2.11: Pipeline Mode Selection
 
@@ -937,6 +955,8 @@ curl -X POST http://localhost:8000/webhooks/whatsapp \
 
 ### Test 4.6: Voice Note Test
 
+> **Note:** The system uses Whisper `small` model (244M params, ~500MB VRAM) for STT. This provides 2-3x better accuracy than the `base` model.
+
 This requires `faster-whisper` and `edge-tts` to be installed.
 
 ```bash
@@ -1142,6 +1162,8 @@ Test the special command system:
 - Server logs show the command being handled.
 
 ### Test 4B.5: Voice Note (if voice deps installed)
+
+> **Note:** The system uses Whisper `small` model (244M params, ~500MB VRAM) for STT. This provides 2-3x better accuracy than the `base` model.
 
 Send a voice note via Telegram (hold the microphone button and record a short message).
 
@@ -1600,8 +1622,8 @@ from airrag.store.state_store import StateStore
 
 ss = StateStore("data/state.db")
 ss.connect()
-sessions = ss.list_sessions("default_user")
-print(f"Sessions for default_user: {len(sessions)}")
+sessions = ss.list_sessions("admin")  # Gradio UI uses "admin" as user_id
+print(f"Sessions for admin: {len(sessions)}")
 for s in sessions[:5]:
     print(f"  {s.session_id}: {s.title}")
 ss.close()

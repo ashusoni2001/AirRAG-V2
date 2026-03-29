@@ -112,9 +112,10 @@ class MessageRouter:
 
         # Send each file as a document attachment (only from allowed directory)
         documents_dir = self._ctx.config.storage.documents_dir
+        extra_dirs = self._ctx.knowledge_store.get_document_dirs() if self._ctx.knowledge_store else []
         for file_path in downloads:
             from pathlib import Path
-            if not validate_download_path(file_path, documents_dir):
+            if not validate_download_path(file_path, documents_dir, extra_allowed=extra_dirs):
                 log.warning(f"Blocked download outside documents dir: {file_path}")
                 continue
             if Path(file_path).exists():

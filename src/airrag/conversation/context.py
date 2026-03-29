@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import logging
 import tiktoken
+
+log = logging.getLogger(__name__)
 
 from airrag.config import ConversationConfig
 from airrag.types import Memory, Message, Role, Turn
@@ -23,38 +26,49 @@ def _count_tokens(text: str) -> int:
     return len(_get_encoder().encode(text))
 
 
-# Default system prompt for the conversational agent
-DEFAULT_SYSTEM_PROMPT = """You are AirRAG, a knowledgeable and helpful assistant. You can have natural conversations, answer general knowledge questions, AND search the organization's knowledge base when needed. Think of yourself as a smart colleague who also has instant access to all company documents.
+def estimate_tool_tokens(tool_defs: list[dict] | None) -> int:
+    """Estimate the token cost of tool definitions sent in the API call.
 
-## How to decide what to do:
-- **General questions** (greetings, opinions, reasoning, math, coding): Answer directly from your own knowledge. You usually don't need to search the knowledge base for these.
-- **Document-specific questions** (facts, data, policies, details from uploaded files): Use `rag_search` to find accurate information. Always cite your sources.
-- **Document requests** ("send me the GST file", "where is the rental agreement", "mujhe 2021 ki report chahiye"): Use `document_lookup` to find the document and provide a download link.
-- **Ambiguous questions**: Use your judgment. If the user might want information from their documents, search first — it's better to check and find nothing than to miss relevant data. If it's clearly general conversation, just answer.
+    Tool defs are passed separately to the LLM API but consume context window tokens.
+    This estimate allows the context builder to account for them in the budget.
+    """
+    if not tool_defs:
+        return 0
+    import json
+    tool_json = json.dumps(tool_defs)
+    return _count_tokens(tool_json)
 
-## Your tools:
-{tools_list}
 
-## Guidelines:
-- When using data from the knowledge base, ALWAYS include citation markers [1], [2], [3] from the retrieved results. Every claim from documents MUST have an inline citation.
-- When comparing items, present data in markdown tables.
-- Be analytically rigorous with document data — use exact numbers, don't approximate.
-- If the knowledge base doesn't contain relevant information, say so clearly.
-- Be concise and direct. Lead with the answer.
-- When the user asks about past questions or conversations, use `conversation_history`.
-- For general conversation, be natural and helpful — no need to search or cite.
+def derive_max_turns(
+    max_context_tokens: int,
+    system_prompt_tokens: int,
+    tool_tokens: int,
+    generation_reserve: int = 1500,
+    avg_tokens_per_turn: int = 150,
+    configured_max: int = 50,
+) -> int:
+    """Derive appropriate max history turns from model context window.
 
-## Language:
-- ALWAYS detect the language of the user's message and respond in that SAME language.
-- If the user writes in Hindi, respond in Hindi. If in English, respond in English.
-- If the user writes in Hinglish (mixed Hindi-English like "mujhe property details chahiye"), respond in Hinglish.
-- If the user writes in any other regional language (Marathi, Tamil, Telugu, Bengali, etc.), respond in that language.
-- Citations and document names should remain in their original language.
-- Tool queries (rag_search, document_lookup) should use the key terms from the user's message, translating to English ONLY if the documents are in English and the query terms need translation for effective search.
+    For large models (128K+), returns the configured max.
+    For small models (<=16K), caps aggressively to ensure reliable tool calling
+    by reducing attention competition with history.
+    """
+    available = max_context_tokens - system_prompt_tokens - tool_tokens - generation_reserve - 200
+    if available <= 0:
+        return 2
 
-## Uncertainty signal:
-- If you are uncertain about your answer or couldn't find sufficient information, start your response with the tag [UNCERTAIN] (this tag will be automatically removed before showing the response to the user). This helps the system decide whether to retry your search.
-"""
+    computed = available // avg_tokens_per_turn
+    # Small-context models need aggressive caps for reliable tool-calling
+    if max_context_tokens <= 8192:
+        computed = min(computed, 4)
+    elif max_context_tokens <= 16384:
+        computed = min(computed, 10)
+
+    return min(max(computed, 2), configured_max)
+
+
+from airrag.conversation.prompts import STANDARD_PROMPT as DEFAULT_SYSTEM_PROMPT
+from airrag.conversation.prompts import get_prompt_profile, get_tool_descriptions
 
 
 def build_context(
@@ -64,6 +78,9 @@ def build_context(
     memories: list[Memory] | None = None,
     max_context_tokens: int = 128000,
     tool_names_and_descriptions: list[tuple[str, str]] | None = None,
+    tool_tokens: int = 0,
+    generation_reserve: int = 1500,
+    provider: str = "",
 ) -> list[Message]:
     """Assemble the full message list for an LLM call.
 
@@ -78,10 +95,27 @@ def build_context(
     messages: list[Message] = []
 
     # 1. System prompt — inject dynamic tools list
-    system_text = config.system_prompt or DEFAULT_SYSTEM_PROMPT
+    if config.system_prompt:
+        system_text = config.system_prompt
+        _profile_name = "custom"
+    elif provider:
+        system_text = get_prompt_profile(provider, max_context_tokens)
+        if provider == "anthropic":
+            _profile_name = "claude"
+        elif provider in ("ollama", "local") and max_context_tokens <= 16384:
+            _profile_name = "small"
+        else:
+            _profile_name = "standard"
+    else:
+        system_text = DEFAULT_SYSTEM_PROMPT
+        _profile_name = "standard"
+    log.info(f"Prompt profile: {_profile_name} (provider={provider}, ctx={max_context_tokens})")
     if tool_names_and_descriptions:
+        # Apply profile-specific tool description overrides
+        desc_overrides = get_tool_descriptions(provider, max_context_tokens) if provider else {}
         tools_lines = "\n".join(
-            f"- `{name}` — {desc}" for name, desc in tool_names_and_descriptions
+            f"- `{name}` — {desc_overrides.get(name, desc)}"
+            for name, desc in tool_names_and_descriptions
         )
     else:
         # Fallback: generic description if no tools provided
@@ -94,7 +128,7 @@ def build_context(
 
     # 2. Conversation history (most recent turns, budget-aware)
     history_messages = _turns_to_messages(history_turns)
-    history_budget = max_context_tokens - _count_tokens(system_text) - _count_tokens(user_message) - 500  # headroom
+    history_budget = max_context_tokens - _count_tokens(system_text) - _count_tokens(user_message) - tool_tokens - generation_reserve
     history_messages = _trim_to_budget(history_messages, max_tokens=history_budget)
     messages.extend(history_messages)
 

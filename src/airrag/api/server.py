@@ -16,6 +16,19 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+# Auto-load .env file (so uvicorn doesn't need manual env var setup)
+_env_path = Path(__file__).resolve().parent.parent.parent.parent / ".env"
+if _env_path.exists():
+    with open(_env_path) as _f:
+        for _line in _f:
+            _line = _line.strip()
+            if not _line or _line.startswith("#"):
+                continue
+            _key, _, _value = _line.partition("=")
+            _key, _value = _key.strip(), _value.strip()
+            if _key and _value and _key not in os.environ:
+                os.environ[_key] = _value
+
 from fastapi import FastAPI, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware

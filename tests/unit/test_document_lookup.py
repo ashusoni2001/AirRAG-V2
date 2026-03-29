@@ -59,12 +59,19 @@ class TestSearchDocuments:
         assert len(results) == 2
 
     def test_search_type_filter_excludes(self, store):
+        # "agreement" is a docx, searching with file_type="pdf" → no direct match
+        # Fallback returns available PDFs (respects filter), not all docs
         results = _search_documents(store, "agreement", file_type="pdf")
-        assert len(results) == 0  # agreement is docx, not pdf
+        assert len(results) == 3  # 3 PDFs in the store, returned as fallback
+        assert all(r.get("_fallback") for r in results)
+        assert all(r["file_type"] == "pdf" for r in results)
 
-    def test_search_no_match(self, store):
+    def test_search_no_match_returns_fallback(self, store):
         results = _search_documents(store, "nonexistent_document")
-        assert len(results) == 0
+        # No exact match → returns all docs as fallback so user sees what's available
+        assert len(results) > 0
+        assert all(r.get("_fallback") for r in results)
+        assert all(r["score"] == 0 for r in results)
 
     def test_search_case_insensitive(self, store):
         results = _search_documents(store, "gst filing")

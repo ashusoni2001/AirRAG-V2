@@ -136,6 +136,8 @@ class ConversationConfig:
     summary_after_turns: int = 20
     max_agent_iterations: int = 10
     system_prompt: str = ""  # empty = use default
+    generation_reserve: int = 1500  # tokens reserved for LLM generation output
+    small_model_context_threshold: int = 16384  # models below this get reduced tools
 
 
 @dataclass

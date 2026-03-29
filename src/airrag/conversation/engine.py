@@ -122,6 +122,7 @@ class ConversationEngine:
                           If None, uses the engine's default self._llm.
         """
         llm = llm_override or self._llm
+        self._active_provider = llm.provider  # Used by _should_reflect
         # Ensure session exists — preserve the requested session_id
         session = self._state_store.get_session(session_id)
         if not session:
@@ -137,17 +138,30 @@ class ConversationEngine:
             if memories:
                 log.info(f"Injecting {len(memories)} memories into context")
 
-        # Load recent history (fetch one extra so we can drop the turn we just added)
-        history = self._state_store.get_recent_turns(
-            session_id, max_turns=self._config.conversation.max_history_turns
+        # Compute tool definitions FIRST — needed for context budgeting
+        tool_defs = None
+        if self._tools and llm.capabilities.tool_use:
+            tool_defs = [t.to_openai_dict() for t in self._tools.values()]
+
+        # Derive appropriate history limit from model context window
+        from airrag.conversation.context import derive_max_turns, estimate_tool_tokens
+        tool_tokens = estimate_tool_tokens(tool_defs)
+        effective_max_turns = derive_max_turns(
+            max_context_tokens=llm.capabilities.max_context,
+            system_prompt_tokens=1200,  # estimate, refined in build_context
+            tool_tokens=tool_tokens,
+            generation_reserve=self._config.conversation.generation_reserve,
+            configured_max=self._config.conversation.max_history_turns,
         )
-        # Exclude the turn we just added at line 121 — it's always the last
-        # chronological entry. We'll re-add it via build_context as the current
-        # user message, so keeping it here would duplicate it.
+
+        # Load recent history with derived limit
+        history = self._state_store.get_recent_turns(
+            session_id, max_turns=effective_max_turns
+        )
         if history and history[-1].role == "user" and history[-1].content == user_message:
             history = history[:-1]
 
-        # Build context with dynamic tools list
+        # Build context with tool-aware budgeting
         tool_info = [(t.name, t.description.split(".")[0]) for t in self._tools.values()]
         messages = build_context(
             config=self._config.conversation,
@@ -156,18 +170,17 @@ class ConversationEngine:
             memories=memories,
             max_context_tokens=llm.capabilities.max_context,
             tool_names_and_descriptions=tool_info,
+            tool_tokens=tool_tokens,
+            generation_reserve=self._config.conversation.generation_reserve,
+            provider=llm.provider,
         )
-
-        # Tool definitions for LLM
-        tool_defs = None
-        if self._tools and llm.capabilities.tool_use:
-            tool_defs = [t.to_openai_dict() for t in self._tools.values()]
 
         # ReAct loop
         max_iterations = max(1, self._config.conversation.max_agent_iterations)
         final_response = ""
         response = None
         collected_sources: list[str] = []  # Sources from RAG tool results
+        collected_downloads: list[str] = []  # [DOWNLOAD:] paths from tool results
 
         for iteration in range(max_iterations):
             log.info(f"Agent iteration {iteration + 1}/{max_iterations} — sending {len(messages)} messages to LLM")
@@ -211,6 +224,10 @@ class ConversationEngine:
                         sources = self._extract_sources(result)
                         if sources:
                             collected_sources.append(sources)
+                    # Capture download markers from any tool result
+                    downloads = self._extract_downloads(result)
+                    if downloads:
+                        collected_downloads.extend(downloads)
             else:
                 # Final response — self-reflection check
                 final_response = response.content
@@ -221,8 +238,9 @@ class ConversationEngine:
                     log.info("Self-reflection triggered — checking answer quality")
                     continue  # Loop back for a refined answer
 
-                # Append collected sources if the LLM didn't include them
+                # Deterministic post-processing: inject sources and downloads
                 final_response = self._ensure_sources(final_response, collected_sources)
+                final_response = self._ensure_downloads(final_response, collected_downloads)
                 final_response = self._strip_uncertain_tag(final_response)
                 yield TurnEvent(type=EventType.RESPONSE, data=final_response)
                 break
@@ -231,6 +249,7 @@ class ConversationEngine:
             if not final_response:
                 final_response = (response.content if response else "") or "I've reached my reasoning limit for this query. Here's what I found so far."
             final_response = self._ensure_sources(final_response, collected_sources)
+            final_response = self._ensure_downloads(final_response, collected_downloads)
             final_response = self._strip_uncertain_tag(final_response)
             yield TurnEvent(type=EventType.RESPONSE, data=final_response)
 
@@ -285,13 +304,30 @@ class ConversationEngine:
             if memories:
                 log.info(f"Injecting {len(memories)} memories into context")
 
-        history = self._state_store.get_recent_turns(
-            session_id, max_turns=self._config.conversation.max_history_turns
+        # Compute tool definitions FIRST — needed for context budgeting
+        tool_defs = None
+        if self._tools and llm.capabilities.tool_use:
+            tool_defs = [t.to_openai_dict() for t in self._tools.values()]
+
+        # Derive appropriate history limit from model context window
+        from airrag.conversation.context import derive_max_turns, estimate_tool_tokens
+        tool_tokens = estimate_tool_tokens(tool_defs)
+        effective_max_turns = derive_max_turns(
+            max_context_tokens=llm.capabilities.max_context,
+            system_prompt_tokens=1200,  # estimate, refined in build_context
+            tool_tokens=tool_tokens,
+            generation_reserve=self._config.conversation.generation_reserve,
+            configured_max=self._config.conversation.max_history_turns,
         )
-        # Exclude the turn we just added — same logic as run_turn
+
+        # Load recent history with derived limit
+        history = self._state_store.get_recent_turns(
+            session_id, max_turns=effective_max_turns
+        )
         if history and history[-1].role == "user" and history[-1].content == user_message:
             history = history[:-1]
 
+        # Build context with tool-aware budgeting
         tool_info = [(t.name, t.description.split(".")[0]) for t in self._tools.values()]
         messages = build_context(
             config=self._config.conversation,
@@ -300,16 +336,16 @@ class ConversationEngine:
             memories=memories,
             max_context_tokens=llm.capabilities.max_context,
             tool_names_and_descriptions=tool_info,
+            tool_tokens=tool_tokens,
+            generation_reserve=self._config.conversation.generation_reserve,
+            provider=llm.provider,
         )
-
-        tool_defs = None
-        if self._tools and llm.capabilities.tool_use:
-            tool_defs = [t.to_openai_dict() for t in self._tools.values()]
 
         max_iterations = max(1, self._config.conversation.max_agent_iterations)
         final_response = ""
         response = None
         collected_sources: list[str] = []
+        collected_downloads: list[str] = []
 
         for iteration in range(max_iterations):
             # After tools have returned results, the next LLM call almost
@@ -374,11 +410,14 @@ class ConversationEngine:
                             sources = self._extract_sources(result)
                             if sources:
                                 collected_sources.append(sources)
+                        downloads = self._extract_downloads(result)
+                        if downloads:
+                            collected_downloads.extend(downloads)
                     continue  # loop back for another iteration
 
                 final_response = response.content or ""
 
-                # Append sources if the LLM didn't include them
+                # Deterministic post-processing: inject sources and downloads
                 with_sources = self._ensure_sources(
                     final_response, collected_sources,
                 )
@@ -386,6 +425,14 @@ class ConversationEngine:
                     extra = with_sources[len(final_response):]
                     yield TurnEvent(type=EventType.TOKEN, data=extra)
                     final_response = with_sources
+
+                with_downloads = self._ensure_downloads(
+                    final_response, collected_downloads,
+                )
+                if with_downloads != final_response:
+                    extra = with_downloads[len(final_response):]
+                    yield TurnEvent(type=EventType.TOKEN, data=extra)
+                    final_response = with_downloads
 
                 final_response = self._strip_uncertain_tag(final_response)
                 yield TurnEvent(
@@ -431,12 +478,18 @@ class ConversationEngine:
                         sources = self._extract_sources(result)
                         if sources:
                             collected_sources.append(sources)
+                    downloads = self._extract_downloads(result)
+                    if downloads:
+                        collected_downloads.extend(downloads)
                 continue  # loop back — next iteration will stream
 
             # ── No tool calls on first probe → final answer (no stream) ──
             final_response = response.content or ""
             final_response = self._ensure_sources(
                 final_response, collected_sources,
+            )
+            final_response = self._ensure_downloads(
+                final_response, collected_downloads,
             )
             final_response = self._strip_uncertain_tag(final_response)
             yield TurnEvent(type=EventType.RESPONSE, data=final_response)
@@ -450,6 +503,9 @@ class ConversationEngine:
                 )
             final_response = self._ensure_sources(
                 final_response, collected_sources,
+            )
+            final_response = self._ensure_downloads(
+                final_response, collected_downloads,
             )
             final_response = self._strip_uncertain_tag(final_response)
             yield TurnEvent(type=EventType.RESPONSE, data=final_response)
@@ -500,12 +556,27 @@ class ConversationEngine:
         Only reflects once (on iteration 0 after first tool use or direct answer)
         to avoid infinite loops. Triggers when the response shows uncertainty
         via the [UNCERTAIN] tag or fallback English markers.
+
+        Disabled for local/ollama providers where the 60-90s extra LLM call
+        cost far outweighs the marginal quality gain from a small model.
+        Also skipped when the response already contains [DOWNLOAD:] markers,
+        as file delivery succeeded and reflection would corrupt the query.
         """
         if iteration > 0:
             return False  # Only reflect once
 
+        # Skip reflection for slow local providers — cost/benefit is inverted
+        # Uses _active_provider set by run_turn to respect per-channel llm_override
+        provider = getattr(self, "_active_provider", None) or self._llm.provider
+        if provider in ("ollama", "local"):
+            return False
+
         if not response or len(response.strip()) < 20:
             return False  # Nothing meaningful to reflect on
+
+        # Skip if response already contains a successful download marker
+        if "[DOWNLOAD:" in response:
+            return False
 
         # Check structured tag first (language-agnostic)
         if self._UNCERTAIN_TAG in response:
@@ -599,6 +670,51 @@ class ConversationEngine:
         sources_section = "\n".join(merged_lines)
         return f"{response.rstrip()}\n\n---\n\n{sources_section}"
 
+    # ── Download Marker Extraction ───────────────────────────────────────
+
+    _DOWNLOAD_RE = re.compile(r"\[DOWNLOAD:([^\]]+)\]")
+
+    @classmethod
+    def _extract_downloads(cls, tool_result: str) -> list[str]:
+        """Extract [DOWNLOAD:path] markers from a tool result."""
+        return cls._DOWNLOAD_RE.findall(tool_result)
+
+    def _sanitize_downloads(self, response: str, collected_downloads: list[str]) -> str:
+        """Remove hallucinated [DOWNLOAD:] markers from LLM response.
+
+        Only markers whose paths appear in collected_downloads (from actual tool
+        results) are kept. This prevents path injection via LLM hallucination.
+        """
+        allowed = set(collected_downloads)
+        def _replace(match: re.Match) -> str:
+            path = match.group(1)
+            return match.group(0) if path in allowed else ""
+        return self._DOWNLOAD_RE.sub(_replace, response)
+
+    def _ensure_downloads(self, response: str, collected_downloads: list[str]) -> str:
+        """Append download markers to response if the LLM omitted them.
+
+        Mirrors _ensure_sources: the engine captures [DOWNLOAD:] markers from
+        tool results and injects them deterministically, so file delivery does
+        not depend on the LLM echoing markers verbatim.
+        """
+        # First, strip any hallucinated markers (security)
+        response = self._sanitize_downloads(response, collected_downloads)
+
+        if not collected_downloads:
+            return response
+
+        # Check which markers already exist in the (sanitized) response
+        existing = set(self._DOWNLOAD_RE.findall(response))
+        missing = [d for d in collected_downloads if d not in existing]
+
+        if not missing:
+            return response
+
+        # Append missing download markers (invisible to user, parsed by channel adapter)
+        markers = "\n".join(f"[DOWNLOAD:{path}]" for path in missing)
+        return f"{response.rstrip()}\n\n{markers}"
+
     def _make_ref_clickable(self, ref_line: str) -> str:
         """Convert a single plain citation line into a clickable markdown link.
 
@@ -623,8 +739,11 @@ class ConversationEngine:
         # Build Gradio file URL
         # Gradio 6.x serves files via /gradio_api/file=<absolute_path>
         # Use forward slashes — backslashes break markdown links and URLs
+        # URL-encode to handle spaces in filenames/paths
+        from urllib.parse import quote
         abs_path = str(Path(file_path).resolve()).replace("\\", "/")
-        file_url = f"/gradio_api/file={abs_path}"
+        encoded_path = quote(abs_path, safe="/:")
+        file_url = f"/gradio_api/file={encoded_path}"
 
         # Add page anchor for PDFs
         if page_str and filename.lower().endswith(".pdf"):

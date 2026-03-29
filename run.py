@@ -28,7 +28,13 @@ from pathlib import Path
 # Ensure src is on the path
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-# Load .env file (so tokens persist across sessions)
+# Load .env file (so tokens persist across sessions).
+# Hold back HF_HUB_OFFLINE and TRANSFORMERS_OFFLINE — these are set
+# conditionally by _preflight_models() depending on whether all required
+# models are already cached locally.
+_OFFLINE_KEYS = {"HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE"}
+_held_offline_flags: dict[str, str] = {}
+
 _env_path = Path(__file__).parent / ".env"
 if _env_path.exists():
     with open(_env_path) as f:
@@ -39,7 +45,11 @@ if _env_path.exists():
             key, _, value = line.partition("=")
             key = key.strip()
             value = value.strip()
-            if key and value and key not in os.environ:
+            if not key or not value:
+                continue
+            if key in _OFFLINE_KEYS:
+                _held_offline_flags[key] = value
+            elif key not in os.environ:
                 # Only set if not already overridden by the shell
                 os.environ[key] = value
 
@@ -51,7 +61,67 @@ logging.basicConfig(
 log = logging.getLogger("airrag")
 
 
-async def main(provider: str, no_ui: bool = False, no_telegram: bool = False):
+# ---------------------------------------------------------------------------
+# Model lifecycle: preflight cache check (pure filesystem, no HF imports)
+# ---------------------------------------------------------------------------
+_REQUIRED_MODELS = [
+    "models--BAAI--bge-m3",
+    "models--BAAI--bge-reranker-v2-m3",
+    "models--Systran--faster-whisper-small",
+]
+
+_offline_set_at_preflight = False
+
+
+def _preflight_models() -> bool:
+    """Check whether all required HF models are cached on disk.
+
+    Uses ONLY filesystem checks (no huggingface_hub imports) so the offline
+    flag decision is made before any HF library caches its value at import.
+
+    Returns True if all models are present and offline flags were applied.
+    """
+    global _offline_set_at_preflight
+
+    # Resolve the HF cache directory (same logic as huggingface_hub)
+    hf_cache = os.environ.get(
+        "HF_HUB_CACHE",
+        os.path.join(
+            os.environ.get("HF_HOME", os.path.join(Path.home(), ".cache", "huggingface")),
+            "hub",
+        ),
+    )
+    hf_cache = Path(hf_cache)
+
+    missing = []
+    for model_dir_name in _REQUIRED_MODELS:
+        snapshots = hf_cache / model_dir_name / "snapshots"
+        if not snapshots.is_dir() or not any(snapshots.iterdir()):
+            missing.append(model_dir_name)
+
+    if not missing:
+        # All cached — activate air-gapped mode immediately
+        for key, value in _held_offline_flags.items():
+            os.environ[key] = value
+        _offline_set_at_preflight = True
+        log.info("All models cached — air-gapped mode")
+        return True
+    else:
+        # Leave offline flags UNSET so downloads can proceed
+        readable = [m.replace("models--", "").replace("--", "/") for m in missing]
+        log.info(
+            "Models not yet cached (downloads will happen): %s",
+            ", ".join(readable),
+        )
+        _offline_set_at_preflight = False
+        return False
+
+
+_preflight_models()
+
+
+async def main(provider: str, no_ui: bool = False, no_telegram: bool = False,
+               no_api: bool = False, api_port: int = 8000):
     from airrag.app import ApplicationContext
 
     ctx = ApplicationContext()
@@ -83,6 +153,14 @@ async def main(provider: str, no_ui: bool = False, no_telegram: bool = False):
     status = await ctx.initialize(provider, config_path)
     log.info(f"AirRAG initialized:\n{status}")
 
+    # If offline flags were NOT set during preflight (models were missing and
+    # had to be downloaded), activate air-gapped mode now for the rest of the
+    # session so no further network calls reach HuggingFace.
+    if not _offline_set_at_preflight and _held_offline_flags:
+        for key, value in _held_offline_flags.items():
+            os.environ[key] = value
+        log.info("Post-init: offline flags now active (air-gapped mode)")
+
     # ── Start Telegram polling (engine is now ready) ──────────────────────
     if telegram_bot:
         try:
@@ -90,6 +168,15 @@ async def main(provider: str, no_ui: bool = False, no_telegram: bool = False):
             log.info("Telegram bot polling started")
         except Exception as e:
             log.error(f"Failed to start Telegram polling: {e}", exc_info=True)
+
+    # ── Start FastAPI REST API ─────────────────────────────────────────────
+    api_thread = None
+    if not no_api:
+        try:
+            api_thread = _start_api_background(ctx, api_port)
+            log.info(f"REST API started on http://localhost:{api_port}")
+        except Exception as e:
+            log.error(f"Failed to start REST API: {e}", exc_info=True)
 
     # ── Start Gradio UI ───────────────────────────────────────────────────
     gradio_thread = None
@@ -108,7 +195,8 @@ async def main(provider: str, no_ui: bool = False, no_telegram: bool = False):
         log.info("  Telegram: ACTIVE (polling mode)")
     if gradio_thread:
         log.info("  Web UI:   http://localhost:7860")
-    log.info("  REST API: http://localhost:8000 (start uvicorn separately if needed)")
+    if api_thread:
+        log.info(f"  REST API: http://localhost:{api_port}")
     log.info("")
     log.info("  Channel commands (via Telegram/WhatsApp):")
     log.info("    --provider ollama    Switch this channel to Ollama")
@@ -131,6 +219,32 @@ async def main(provider: str, no_ui: bool = False, no_telegram: bool = False):
             await telegram_bot.stop()
         await ctx.shutdown()
         log.info("Shutdown complete.")
+
+
+def _start_api_background(ctx, port: int = 8000) -> threading.Thread:
+    """Start FastAPI/uvicorn in a background thread (non-blocking).
+
+    Injects the shared ApplicationContext so the REST API, admin endpoints,
+    and webhook handlers all share one engine with Telegram and Gradio.
+    """
+    def _run_api():
+        try:
+            import uvicorn
+            from airrag.api import server as api_module
+            # Inject shared ApplicationContext
+            api_module.ctx = ctx
+            uvicorn.run(
+                api_module.app,
+                host="0.0.0.0",
+                port=port,
+                log_level="warning",  # Quiet — main logs come from airrag
+            )
+        except Exception as e:
+            log.error(f"REST API error: {e}", exc_info=True)
+
+    thread = threading.Thread(target=_run_api, daemon=True, name="fastapi")
+    thread.start()
+    return thread
 
 
 def _start_gradio_background(ctx) -> threading.Thread:
@@ -175,10 +289,10 @@ if __name__ == "__main__":
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python run.py --provider ollama          Start with Ollama (local)
-  python run.py --provider openai          Start with OpenAI GPT-4o
-  python run.py --provider anthropic       Start with Claude
-  python run.py --provider ollama --no-ui  Telegram only (no Gradio)
+  python run.py --provider ollama              Start everything (Telegram + Gradio + REST API)
+  python run.py --provider ollama --no-ui      Telegram + REST API (no Gradio)
+  python run.py --provider ollama --no-telegram  Gradio + REST API (no Telegram)
+  python run.py --provider ollama --api-port 9000  REST API on custom port
         """,
     )
     parser.add_argument(
@@ -194,6 +308,20 @@ Examples:
         "--no-telegram", action="store_true",
         help="Don't start Telegram bot",
     )
+    parser.add_argument(
+        "--no-api", action="store_true",
+        help="Don't start FastAPI REST API server",
+    )
+    parser.add_argument(
+        "--api-port", type=int, default=8000,
+        help="Port for the REST API server (default: 8000)",
+    )
     args = parser.parse_args()
 
-    asyncio.run(main(args.provider, no_ui=args.no_ui, no_telegram=args.no_telegram))
+    asyncio.run(main(
+        args.provider,
+        no_ui=args.no_ui,
+        no_telegram=args.no_telegram,
+        no_api=args.no_api,
+        api_port=args.api_port,
+    ))

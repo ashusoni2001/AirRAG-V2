@@ -17,16 +17,27 @@ from enum import Enum
 from pathlib import Path
 
 
-def validate_download_path(file_path: str, allowed_base: str) -> bool:
-    """Check if a file path is within the allowed documents directory.
+def validate_download_path(
+    file_path: str,
+    allowed_base: str,
+    extra_allowed: list[str] | None = None,
+) -> bool:
+    """Check if a file path is within an allowed directory.
 
     Prevents path traversal attacks where an LLM-hallucinated
     [DOWNLOAD:/etc/passwd] marker could serve arbitrary files.
+
+    Args:
+        file_path: The path to validate.
+        allowed_base: Primary allowed directory (e.g., data/documents).
+        extra_allowed: Additional allowed directories (e.g., external data dirs).
     """
     try:
-        resolved = Path(file_path).resolve()
-        allowed = Path(allowed_base).resolve()
-        return str(resolved).startswith(str(allowed))
+        resolved = str(Path(file_path).resolve())
+        allowed_dirs = [str(Path(allowed_base).resolve())]
+        for extra in (extra_allowed or []):
+            allowed_dirs.append(str(Path(extra).resolve()))
+        return any(resolved.startswith(d) for d in allowed_dirs)
     except (ValueError, OSError):
         return False
 

@@ -76,7 +76,7 @@ def _run_async(coro, timeout: float = 300):
 
 ctx = ApplicationContext()
 current_session_id: str | None = None
-current_user_id: str = "default_user"
+current_user_id: str = "admin"
 
 
 # ── Ollama Model Detection ──────────────────────────────────────────────
@@ -372,16 +372,19 @@ def _postprocess_for_gradio(text: str) -> str:
     documents_dir = "data/documents"
     if ctx.config and hasattr(ctx.config, "storage"):
         documents_dir = ctx.config.storage.documents_dir
+    extra_dirs = ctx.knowledge_store.get_document_dirs() if ctx.knowledge_store else []
 
     def _replace_download(match):
         file_path = match.group(1)
-        if not validate_download_path(file_path, documents_dir):
-            log.warning(f"Blocked download outside documents dir: {file_path}")
-            return "(blocked — file outside allowed directory)"
+        if not validate_download_path(file_path, documents_dir, extra_allowed=extra_dirs):
+            log.debug(f"Stripped invalid download marker: {file_path}")
+            return ""  # Silently remove — don't show ugly text to user
         if Path(file_path).exists():
+            from urllib.parse import quote
             abs_path = str(Path(file_path).resolve()).replace("\\", "/")
             filename = Path(file_path).name
-            return f"[{filename}](/gradio_api/file={abs_path})"
+            encoded_path = quote(abs_path, safe="/:")
+            return f"[{filename}](/gradio_api/file={encoded_path})"
         return f"({Path(file_path).name} — file not found)"
     return _DOWNLOAD_PATTERN.sub(_replace_download, text)
 
@@ -592,6 +595,35 @@ def chat_handler_stream(message: str, history: list[dict]):
 
 
 # ── Intent Classification ─────────────────────────────────────────────────
+# ── Document Request Detection ────────────────────────────────────────
+# Detects "send me X", "download X", "file bhejo" etc. so Direct RAG
+# mode can route these to the agent engine (which has document_lookup tool).
+
+_DOCUMENT_REQUEST_PATTERNS = [
+    r"(send|give|share|forward|email)\s+(me\s+)?(the\s+)?.*?(file|document|pdf|doc|manual|book|report|brochure|guide)",
+    r"(download|get)\s+(the\s+)?.*?(file|document|pdf|doc|manual|book|report|brochure|guide)",
+    r"(file|document|pdf|manual|book|report|brochure|guide)\s+(bhejo|chahiye|de\s+do|send\s+karo|dedo)",
+    r"(mujhe|hume)\s+.*?(file|document|pdf|manual|book|report|brochure|guide)",
+    r"(can\s+i\s+(get|have|download)|i\s+need)\s+.*?(file|document|pdf|manual|book|report|brochure|guide)",
+]
+
+import re as _re
+_DOCUMENT_REQUEST_RE = [_re.compile(p, _re.IGNORECASE) for p in _DOCUMENT_REQUEST_PATTERNS]
+
+
+def _is_document_request(message: str) -> bool:
+    """Detect if the user wants to download/receive a document file.
+
+    These requests need the agent loop (document_lookup + permissions),
+    not Direct RAG mode which only searches content.
+    """
+    text = message.strip()
+    for pattern in _DOCUMENT_REQUEST_RE:
+        if pattern.search(text):
+            return True
+    return False
+
+
 # Fast heuristic classifier to distinguish conversational queries from
 # knowledge-seeking queries. Avoids wasting RAG search on greetings,
 # identity questions, math, etc.
@@ -716,6 +748,13 @@ def chat_handler_direct_rag(message: str, history: list[dict]):
     history.append({"role": "assistant", "content": ""})
 
     # ── Intent classification ──────────────────────────────────────────
+    # Document requests need the agent loop (document_lookup tool + permissions)
+    # Direct RAG cannot handle downloads — route to agent engine instead
+    if _is_document_request(message):
+        log.info(f"[direct-rag] Document request detected, routing to agent: {message[:80]}")
+        yield from chat_handler_stream(message, history)
+        return
+
     if _is_conversational(message):
         log.info(f"[direct-rag] Conversational query detected, skipping RAG: {message[:80]}")
         try:

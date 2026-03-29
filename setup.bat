@@ -274,7 +274,7 @@ echo.
 echo [STEP 6/7] Downloading AI models (one-time, ~4 GB)...
 set HF_HUB_DISABLE_SYMLINKS_WARNING=1
 
-echo          [1/2] Embedder (BAAI/bge-m3)...
+echo          [1/3] Embedder (BAAI/bge-m3)...
 python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('BAAI/bge-m3')" >nul 2>&1
 if errorlevel 1 (
     echo [WARNING] Embedder download failed.
@@ -288,7 +288,7 @@ if errorlevel 1 (
     echo [OK] Embedder downloaded >> %LOG_FILE%
 )
 
-echo          [2/2] Reranker (BAAI/bge-reranker-v2-m3)...
+echo          [2/3] Reranker (BAAI/bge-reranker-v2-m3)...
 python -c "from sentence_transformers import CrossEncoder; CrossEncoder('BAAI/bge-reranker-v2-m3')" >nul 2>&1
 if errorlevel 1 (
     echo [WARNING] Reranker download failed. Will retry on first app launch.
@@ -296,6 +296,16 @@ if errorlevel 1 (
 ) else (
     echo [OK] Reranker model ready
     echo [OK] Reranker downloaded >> %LOG_FILE%
+)
+
+echo          [3/3] Whisper STT (Systran/faster-whisper-small)...
+python -c "from faster_whisper.utils import download_model; download_model('small')" >nul 2>&1
+if errorlevel 1 (
+    echo [WARNING] Whisper model download failed. Will download on first voice message.
+    echo [WARNING] Whisper download failed >> %LOG_FILE%
+) else (
+    echo [OK] Whisper model ready
+    echo [OK] Whisper downloaded >> %LOG_FILE%
 )
 
 :: ============================================================

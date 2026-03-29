@@ -68,6 +68,8 @@ class TelegramPollingBot:
         # Register handlers
         self._app.add_handler(CommandHandler("start", self._on_start))
         self._app.add_handler(CommandHandler("status", self._on_status))
+        self._app.add_handler(CommandHandler("clear", self._on_clear))
+        self._app.add_handler(CommandHandler("switchmode", self._on_switchmode))
         self._app.add_handler(
             MessageHandler(filters.TEXT & ~filters.COMMAND, self._on_message)
         )
@@ -109,21 +111,100 @@ class TelegramPollingBot:
         if not update.message:
             return
         await update.message.reply_text(
-            "AirRAG connected. Send me a message or a document."
+            "AirRAG connected! Send me a message or document.\n\n"
+            "Commands:\n"
+            "/clear — Clear history\n"
+            "/status — System status\n"
+            "/switchmode — Switch LLM provider"
         )
 
     async def _on_status(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if not update.message:
             return
+        if not self._ctx.initialized:
+            await update.message.reply_text("System not initialized yet.")
+            return
+
+        provider = self._ctx.get_channel_provider("telegram")
+        model = self._get_model_name(provider)
         uptime_min = int((time.monotonic() - self._start_time) / 60)
-        initialized = "Yes" if self._ctx.initialized else "No"
         tools = ", ".join(t.name for t in self._ctx.engine.available_tools) if self._ctx.engine else "none"
+        docs = len(self._ctx.knowledge_store.list_documents()) if self._ctx.knowledge_store else 0
+
         await update.message.reply_text(
             f"AirRAG Status\n"
-            f"Uptime: {uptime_min}m\n"
-            f"Initialized: {initialized}\n"
-            f"Tools: {tools}"
+            f"Provider: {provider}\n"
+            f"Model: {model}\n"
+            f"Tools: {tools}\n"
+            f"Documents: {docs}\n"
+            f"Uptime: {uptime_min}m"
         )
+
+    async def _on_clear(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Clear conversation history for this Telegram user."""
+        if not update.message or not update.effective_user:
+            return
+        if not self._ctx.initialized:
+            await update.message.reply_text("System not initialized yet.")
+            return
+
+        user_id_str = str(update.effective_user.id)
+        user = self._ctx.state_store.get_or_create_user(
+            channel="telegram",
+            channel_user_id=user_id_str,
+            display_name=update.effective_user.first_name or "",
+        )
+        session_id = f"channel_telegram_{user.user_id}"
+        self._ctx.state_store.delete_session(session_id)
+        await update.message.reply_text("History cleared. Starting fresh conversation.")
+
+    async def _on_switchmode(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Switch LLM provider for this Telegram channel."""
+        if not update.message or not update.effective_user:
+            return
+        if not self._ctx.initialized:
+            await update.message.reply_text("System not initialized yet.")
+            return
+
+        args = context.args
+        if not args:
+            current = self._ctx.get_channel_provider("telegram")
+            model = self._get_model_name(current)
+            await update.message.reply_text(
+                f"Current: {current} ({model})\n\n"
+                f"Usage: /switchmode <mode>\n"
+                f"Modes: ollama, claude, openai, local"
+            )
+            return
+
+        mode = args[0].lower()
+        alias_map = {"claude": "anthropic", "ollama": "ollama", "openai": "openai", "local": "local"}
+        provider = alias_map.get(mode)
+        if not provider:
+            await update.message.reply_text(
+                f"Unknown mode '{mode}'.\nValid: ollama, claude, openai, local"
+            )
+            return
+
+        result = self._ctx.set_channel_provider("telegram", provider)
+        model = self._get_model_name(provider)
+        await update.message.reply_text(
+            f"Switched to {provider} ({model}).\n{result}"
+        )
+
+    def _get_model_name(self, provider: str) -> str:
+        """Get the model name for a provider from config."""
+        if not self._ctx.config:
+            return "unknown"
+        if provider == "ollama":
+            return self._ctx.config.llm.ollama.model
+        elif provider == "openai":
+            return self._ctx.config.llm.openai.model
+        elif provider == "anthropic":
+            return self._ctx.config.llm.anthropic.model
+        elif provider == "local":
+            return self._ctx.config.llm.local.model_path or "local GGUF"
+        return "unknown"
 
     # ── Text Messages ─────────────────────────────────────────────────────
 
@@ -262,16 +343,17 @@ class TelegramPollingBot:
             tmp_path = tmp.name
 
         try:
+            # Show typing indicator while processing (no persistent message)
+            await update.message.chat.send_action("typing")
+
             # ASR
-            await update.message.reply_text("Transcribing...")
             audio_bytes = Path(tmp_path).read_bytes()
             text, language = await process_voice_message(audio_bytes)
+            log.info(f"[telegram] Voice transcription: {text[:100]}")
 
             if not text.strip():
                 await update.message.reply_text("Couldn't understand the voice message.")
                 return
-
-            await update.message.reply_text(f"_{text}_", parse_mode="Markdown")
 
             # Engine
             response = await self._run_engine(user.user_id, text)
@@ -280,7 +362,8 @@ class TelegramPollingBot:
             # TTS reply
             try:
                 audio_path = await generate_voice_reply(response, language=language)
-                await update.message.reply_audio(audio=open(audio_path, "rb"))
+                with open(audio_path, "rb") as audio_file:
+                    await update.message.reply_audio(audio=audio_file)
                 cleanup_audio(audio_path)
             except Exception as e:
                 log.warning(f"TTS failed: {e}")
@@ -321,8 +404,13 @@ class TelegramPollingBot:
         if text.startswith("--help"):
             return (
                 "Commands:\n"
-                "--provider <name> — Switch LLM (ollama/openai/anthropic/local)\n"
-                "--status — Show system status\n"
+                "/clear — Clear conversation history\n"
+                "/status — Show system status\n"
+                "/switchmode <mode> — Switch LLM (ollama/claude/openai/local)\n"
+                "\n"
+                "Text commands (legacy):\n"
+                "--provider <name> — Switch LLM\n"
+                "--status — Show status\n"
                 "--help — Show this help"
             )
 
@@ -377,8 +465,9 @@ class TelegramPollingBot:
 
         # Send files
         documents_dir = self._ctx.config.storage.documents_dir if self._ctx.config else "data/documents"
+        extra_dirs = self._ctx.knowledge_store.get_document_dirs() if self._ctx.knowledge_store else []
         for file_path in downloads:
-            if not validate_download_path(file_path, documents_dir):
+            if not validate_download_path(file_path, documents_dir, extra_allowed=extra_dirs):
                 log.warning(f"Blocked download: {file_path}")
                 continue
             if Path(file_path).exists():

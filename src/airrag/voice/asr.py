@@ -9,6 +9,7 @@ Requires: pip install faster-whisper
 from __future__ import annotations
 
 import logging
+import os
 import tempfile
 import threading
 from dataclasses import dataclass

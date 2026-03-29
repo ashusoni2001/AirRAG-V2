@@ -133,9 +133,6 @@ class ApplicationContext:
         self.llm_client = LLMClient(self.config)
         await self.llm_client.initialize()
 
-        # Conversation engine
-        self.engine = ConversationEngine(self.config, self.llm_client, self.state_store)
-
         # Knowledge pipeline — heavy resources, create once.
         # When bgem3 is enabled, skip loading the base SentenceTransformer embedder
         # to avoid loading the same bge-m3 model twice on GPU (~2.1GB each).
@@ -168,6 +165,12 @@ class ApplicationContext:
             chunk_count = self.knowledge_store.count_chunks()
             log.info(f"Knowledge base: {doc_count} documents, {chunk_count} chunks")
 
+        # Conversation engine — created AFTER knowledge_store so citations are clickable
+        self.engine = ConversationEngine(
+            self.config, self.llm_client, self.state_store,
+            knowledge_store=self.knowledge_store,
+        )
+
         # Memory manager (recreate on provider switch — needs current llm_client)
         self.memory_manager = MemoryManager(
             config=self.config.memory,
@@ -176,7 +179,6 @@ class ApplicationContext:
             llm=self.llm_client,
         )
         self.engine._memory_manager = self.memory_manager
-        self.engine._knowledge_store = self.knowledge_store
 
         # Register tools — select pipeline based on bgem3.enabled
         if self.config.bgem3.enabled:
@@ -211,19 +213,37 @@ class ApplicationContext:
                     f"{self._graph_store.edge_count} relationships"
                 )
 
-        self.engine.register_tool(rag_tool)
-        self.engine.register_tool(analyze_tool)
-        self.engine.register_tool(doc_lookup_tool)
+        # Determine if model has a small context window — reduce tools to
+        # avoid overwhelming attention with too many tool definitions
+        is_small_model = (
+            self.llm_client.capabilities.max_context
+            < self.config.conversation.small_model_context_threshold
+        )
+        if is_small_model:
+            log.info(
+                f"Small-model mode active (context={self.llm_client.capabilities.max_context}): "
+                f"registering essential tools only (rag_search, document_lookup, ask_clarification)"
+            )
 
-        # Only register graph_search if the graph has data
-        if self._graph_store.node_count > 0:
+        # Essential tools — always registered
+        self.engine.register_tool(rag_tool)
+        self.engine.register_tool(doc_lookup_tool)
+        self.engine.register_tool(clarify_tool)
+
+        # Non-essential tools — skipped for small-context models to reduce
+        # tool definition token cost and improve tool-calling reliability
+        if not is_small_model:
+            self.engine.register_tool(analyze_tool)
+            self.engine.register_tool(memory_tool)
+            self.engine.register_tool(history_tool)
+        else:
+            log.info("Skipped tools for small model: analyze_data, memory_recall, conversation_history")
+
+        # Only register graph_search if the graph has data (and model is large enough)
+        if self._graph_store.node_count > 0 and not is_small_model:
             from airrag.tools.graph_search import create_graph_search_tool
             graph_tool = create_graph_search_tool(self._graph_store)
             self.engine.register_tool(graph_tool)
-
-        self.engine.register_tool(memory_tool)
-        self.engine.register_tool(history_tool)
-        self.engine.register_tool(clarify_tool)
 
         self._initialized = True
 

@@ -214,6 +214,22 @@ class KnowledgeStore:
             for r in rows
         ]
 
+    def get_document_dirs(self) -> list[str]:
+        """Return unique parent directories of all indexed documents.
+
+        Used to build the allowed-paths list for download validation,
+        since documents may have been indexed from external directories.
+        """
+        rows = self.conn.execute(
+            "SELECT DISTINCT file_path FROM documents WHERE file_path IS NOT NULL"
+        ).fetchall()
+        dirs = set()
+        for (fp,) in rows:
+            if fp:
+                parent = str(Path(fp).resolve().parent)
+                dirs.add(parent)
+        return list(dirs)
+
     def get_document_by_hash(self, file_hash: str) -> Document | None:
         row = self.conn.execute(
             "SELECT id, filename, file_type, num_pages, num_chunks, size_bytes "
@@ -465,6 +481,28 @@ class KnowledgeStore:
             # FTS index might not exist yet
             log.debug(f"BM25 search failed (FTS index may need creation): {e}")
             return []
+
+    def get_doc_ids_for_chunks(self, chunk_ids: list[int]) -> dict[int, int]:
+        """Map chunk_ids to their parent doc_ids via LanceDB.
+
+        Returns {chunk_id: doc_id} for each found chunk.
+        Used by document_lookup to resolve semantic search results to documents.
+        """
+        if self._chunks_table is None or not chunk_ids:
+            return {}
+        try:
+            id_list = ", ".join(str(int(cid)) for cid in chunk_ids)
+            rows = (
+                self._chunks_table.search()
+                .where(f"chunk_id IN ({id_list})")
+                .select(["chunk_id", "doc_id"])
+                .limit(len(chunk_ids))
+                .to_list()
+            )
+            return {r["chunk_id"]: r["doc_id"] for r in rows}
+        except Exception as e:
+            log.warning(f"get_doc_ids_for_chunks failed: {e}")
+            return {}
 
     def create_fts_index(self) -> None:
         """Create full-text search index on the text column."""
