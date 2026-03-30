@@ -193,6 +193,13 @@ async def main(provider: str, no_ui: bool = False, no_telegram: bool = False,
     log.info(f"  Default LLM: {provider}")
     if telegram_bot:
         log.info("  Telegram: ACTIVE (polling mode)")
+    if not no_api and ctx.config and ctx.config.whatsapp.enabled:
+        wa_token = os.environ.get("WHATSAPP_ACCESS_TOKEN", "")
+        wa_phone = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")
+        if wa_token and wa_phone:
+            log.info("  WhatsApp: ACTIVE (webhook at /webhooks/whatsapp)")
+        else:
+            log.warning("  WhatsApp: DISABLED (missing WHATSAPP_ACCESS_TOKEN or WHATSAPP_PHONE_NUMBER_ID)")
     if gradio_thread:
         log.info("  Web UI:   http://localhost:7860")
     if api_thread:

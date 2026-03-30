@@ -108,6 +108,11 @@ enabled = true
 similarity_threshold = 0.92
 max_entries = 10000
 
+# ─── WhatsApp ─────────────────────────────────────────────────────────────
+
+[whatsapp]
+enabled = true
+
 # ─── Storage ──────────────────────────────────────────────────────────────
 
 [storage]

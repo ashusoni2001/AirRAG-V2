@@ -55,10 +55,27 @@ log = logging.getLogger(__name__)
 ctx = ApplicationContext()
 
 
+def _init_channels(app: FastAPI) -> None:
+    """Register all configured channel webhooks on the FastAPI app.
+
+    Called from lifespan (run.py path) and POST /init (standalone uvicorn path).
+    Guards prevent double-registration.
+    """
+    if not hasattr(app.state, "wa_adapter") or app.state.wa_adapter is None:
+        _init_whatsapp_channel(app)
+    if not hasattr(app.state, "tg_adapter") or app.state.tg_adapter is None:
+        _init_telegram_channel(app)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """FastAPI lifespan: clean shutdown of ApplicationContext on SIGTERM/SIGINT."""
     log.info("AirRAG-V2 starting up")
+
+    # If ctx was injected pre-initialized (run.py path), register channels now
+    if ctx.initialized:
+        _init_channels(app)
+
     yield
     log.info("AirRAG-V2 shutting down — closing stores and releasing resources")
 
@@ -289,10 +306,7 @@ async def initialize(req: InitRequest):
     status = await ctx.initialize(req.provider, config_path)
 
     # Initialize channel adapters after config is loaded (first time only)
-    if not hasattr(app.state, "wa_adapter") or app.state.wa_adapter is None:
-        _init_whatsapp_channel(app)
-    if not hasattr(app.state, "tg_adapter") or app.state.tg_adapter is None:
-        _init_telegram_channel(app)
+    _init_channels(app)
 
     docs = ctx.knowledge_store.list_documents()
     tools = [t.name for t in ctx.engine.available_tools]

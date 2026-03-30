@@ -1,6 +1,6 @@
 # AirRAG-V2 Enterprise Extension: End-to-End Testing Guide
 
-**Version**: 3.0 | **Date**: 2026-03-28
+**Version**: 4.0 | **Date**: 2026-03-30
 **Scope**: Gradio UI, REST API, WhatsApp channel, Telegram channel, Knowledge Graph, Voice pipeline, Permissions system, Multilingual support.
 
 ---
@@ -117,27 +117,100 @@ enabled = false     # Set to true only when testing the Full pipeline
 
 This is required only for Part 4 (WhatsApp E2E tests). Skip if testing Gradio/API only.
 
-1. Go to https://developers.facebook.com/ and create a Meta Developer account.
-2. Create a new app of type "Business".
-3. Add the "WhatsApp" product to your app.
-4. In WhatsApp > API Setup:
-   - Note the **Phone number ID** (e.g., `123456789012345`) -- put this in `WHATSAPP_PHONE_NUMBER_ID`.
-   - Generate a **Temporary access token** (valid 24 hours) -- put this in `WHATSAPP_ACCESS_TOKEN`.
-   - Note the **App Secret** from Settings > Basic -- put this in `WHATSAPP_APP_SECRET`.
-5. Under WhatsApp > Configuration:
-   - **Callback URL**: `https://<your-public-url>/webhooks/whatsapp`
-   - **Verify token**: `airrag-verify-token-2026` (must match your `.env` and TOML)
-   - Subscribe to: `messages`
-6. You need a public HTTPS URL. Use ngrok for local testing:
+#### Step 1: Create a Meta Developer Account
+
+1. Go to https://developers.facebook.com/ and click "Get Started".
+2. Sign in with your Facebook account.
+3. You will be asked for phone verification. **Known issue with Indian +91 numbers**: SMS verification often fails. If it does, use the **credit/debit card verification** option instead (Meta charges a small temporary hold that is reversed).
+4. Complete the developer registration.
+
+#### Step 2: Create an App
+
+1. From the Meta Developer dashboard, click **Create App**.
+2. Use case: select **"Other"** (bottom of the list).
+3. App type: select **"Business"**.
+4. Name your app (e.g., "AirRAG WhatsApp Bot"), select a Business Portfolio (create one if prompted), and click **Create App**.
+
+#### Step 3: Add WhatsApp Product
+
+1. On your app's dashboard, scroll to "Add Products to Your App".
+2. Find **WhatsApp** and click **Set Up**.
+3. You are now on the **WhatsApp > API Setup** page.
+
+#### Step 4: Get Your 4 Credentials
+
+You need exactly 4 values for your `.env` file:
+
+| Credential | Where to Find | Notes |
+|---|---|---|
+| **Access Token** (temporary) | WhatsApp > API Setup > "Temporary access token" section | Click **Generate**. Valid for 24 hours only. Good for testing. |
+| **Phone Number ID** | WhatsApp > API Setup > "From" phone number dropdown | A numeric ID like `123456789012345` (not the phone number itself). |
+| **App Secret** | App Settings > Basic > "App Secret" | Click **Show**, enter password. A hex string. |
+| **Verify Token** | You make this up | Any string you choose (e.g., `airrag-verify-token-2026`). Must match what you put in `.env` and in the webhook config. |
+
+#### Step 5: Get a PERMANENT Access Token (Recommended)
+
+The temporary token expires in 24 hours. For demo/production use, create a permanent System User token:
+
+1. Go to https://business.facebook.com/settings/ (your Business Portfolio settings).
+2. Navigate to **Users > System Users** in the left sidebar.
+3. Click **Add** to create a new System User. Name it (e.g., "AirRAG Bot"), role: **Admin**.
+4. Click **Assign Assets**: select **Apps** in the left panel, find your app, toggle **Full Control**, click **Save Changes**.
+5. Back on the System User page, click **Generate New Token**.
+6. Select your app from the dropdown.
+7. Check these two permissions:
+   - `whatsapp_business_messaging`
+   - `whatsapp_business_management`
+8. Click **Generate Token**. Copy and save it immediately -- it is shown only once.
+9. Put this permanent token in `WHATSAPP_ACCESS_TOKEN` in your `.env` file.
+
+#### Step 6: Add Test Recipient Phone Numbers
+
+1. Back in WhatsApp > API Setup, scroll to the **"To"** phone number field.
+2. Click **Manage phone number list** and add your personal phone number (with country code, e.g., `+919876543210`).
+3. Meta will send a verification code to that number via WhatsApp. Enter it.
+4. You can add up to 5 test recipients on the free tier.
+
+#### Step 7: Configure Your .env File
 
 ```bash
-# Install ngrok: https://ngrok.com/download
-ngrok http 8000
-# Note the HTTPS URL, e.g., https://abc123.ngrok-free.app
-# Use this as the callback URL in Meta's webhook configuration
+# WhatsApp Cloud API credentials
+WHATSAPP_ACCESS_TOKEN=EAAxxxxxxx_your_permanent_or_temporary_token_here
+WHATSAPP_PHONE_NUMBER_ID=123456789012345
+WHATSAPP_APP_SECRET=abcdef1234567890abcdef1234567890
+WHATSAPP_VERIFY_TOKEN=airrag-verify-token-2026
 ```
 
-7. Add your personal phone number as a test recipient under WhatsApp > API Setup > "To" phone number.
+#### Step 8: Set Up the Webhook
+
+**IMPORTANT**: Start AirRAG FIRST, then ngrok in a second terminal. The webhook verification will fail if AirRAG is not running.
+
+1. Start AirRAG (see Section 1.7) in Terminal 1:
+   ```bash
+   python run.py --provider ollama --api-port 8001
+   ```
+
+2. Start ngrok in Terminal 2:
+   ```bash
+   # Option A: Static domain (if you have an ngrok account with a reserved domain)
+   ngrok http 8001 --domain your-static-domain.ngrok-free.dev
+
+   # Option B: Random URL (free tier, changes every restart)
+   ngrok http 8001
+   ```
+
+3. Note the ngrok HTTPS URL (e.g., `https://abc123.ngrok-free.app`).
+
+4. In Meta Developer Dashboard, go to **WhatsApp > Configuration**:
+   - **Callback URL**: `https://abc123.ngrok-free.app/webhooks/whatsapp`
+   - **Verify token**: `airrag-verify-token-2026` (must match `WHATSAPP_VERIFY_TOKEN` in your `.env`)
+   - Click **Verify and Save**. Meta sends a GET request; AirRAG responds with the challenge.
+
+5. After verification succeeds, **subscribe to webhook fields**:
+   - Under "Webhook fields", find `messages` and click **Subscribe**.
+   - This tells Meta to send incoming messages to your webhook URL.
+
+**NOTE**: The WhatsApp channel initializes automatically on startup via the FastAPI lifespan hook. There is no need to call `POST /init` separately for WhatsApp -- the webhook endpoints are registered as soon as the server starts, provided the env vars are set correctly.
 
 ### 1.6 Telegram BotFather Setup
 
@@ -175,12 +248,17 @@ First startup may take 5-30 minutes for model downloads (~4 GB total). Subsequen
 
 ```bash
 cd A:\ML_WORK\ML_WORK\AirRag-v2
-python run.py --provider ollama                    # All channels + Gradio UI
-python run.py --provider ollama --no-ui            # Telegram only (no Gradio)
-python run.py --provider ollama --no-telegram      # Gradio only (no Telegram)
-python run.py --provider ollama --no-api           # No REST API server
-python run.py --provider ollama --api-port 9000    # Custom API port (default: 8000)
+
+# RECOMMENDED: Use port 8001 (port 8000 is often occupied on dev machines)
+python run.py --provider ollama --api-port 8001    # All channels + Gradio UI on port 8001
+
+# Other variations:
+python run.py --provider ollama --api-port 8001 --no-ui            # Telegram + API only (no Gradio)
+python run.py --provider ollama --api-port 8001 --no-telegram      # Gradio + API only (no Telegram)
+python run.py --provider ollama --no-api                           # Telegram + Gradio only (no REST API)
 ```
+
+> **Port note**: Port 8000 is often occupied by other services on Windows. Port 80 is also commonly in use. Use `--api-port 8001` (or any free port) to avoid conflicts. If you see `[Errno 10048] address already in use`, pick a different port.
 
 This boots Telegram polling + Gradio UI + the conversation engine in a single process with a shared `ApplicationContext`. The `.env` file is auto-loaded. This is the recommended way to run the full system for testing.
 
@@ -210,22 +288,52 @@ Run them in separate terminals. The Gradio UI uses its own `ApplicationContext`,
 
 ### 1.8 Verify the Server is Running
 
+**Expected startup logs (when using `python run.py --provider ollama --api-port 8001`):**
+
+```
+INFO     AirRAG-V2 starting up
+INFO     Telegram bot connected (polling starts after engine init)
+INFO     Prompt profile: small (provider=ollama, ctx=8192)
+INFO     REST API started on http://localhost:8001
+INFO     Telegram bot polling started
+INFO     Gradio UI started on http://localhost:7860
+INFO     ============================================================
+INFO       AirRAG Enterprise is running!
+INFO       Default LLM: ollama
+INFO       Telegram: ACTIVE (polling mode)
+INFO       WhatsApp: ACTIVE (webhook at /webhooks/whatsapp)
+INFO       Web UI:   http://localhost:7860
+INFO       REST API: http://localhost:8001
+INFO
+INFO       Channel commands (via Telegram/WhatsApp):
+INFO         --provider ollama    Switch this channel to Ollama
+INFO         --provider openai    Switch this channel to OpenAI
+INFO         --provider anthropic Switch this channel to Anthropic
+INFO         --status             Show current status
+INFO         --help               Show commands
+INFO
+INFO       Press Ctrl+C to stop.
+INFO     ============================================================
+```
+
+> **Note**: The "WhatsApp: ACTIVE" line only appears if `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` are set in `.env`. If they are missing, you will see "WhatsApp: DISABLED (missing WHATSAPP_ACCESS_TOKEN or WHATSAPP_PHONE_NUMBER_ID)" instead.
+
 **Health check (API server):**
 
 ```bash
-curl http://localhost:8000/health
+curl http://localhost:8001/health
 ```
 
-Expected response when not yet initialized:
+Expected response when not yet initialized (standalone uvicorn path only -- `run.py` auto-initializes):
 
 ```json
 {"status": "not_initialized", "provider": null, "components": {}}
 ```
 
-**Initialize the system:**
+**Initialize the system (only needed if running standalone uvicorn, NOT needed with run.py):**
 
 ```bash
-curl -X POST http://localhost:8000/init \
+curl -X POST http://localhost:8001/init \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-admin-key-2026" \
   -d '{"provider": "ollama"}'
@@ -243,9 +351,9 @@ Expected response (fields may vary):
   "documents": 23,
   "chunks": 4500
 }
-
-> **Small-model mode (context < 16,384 tokens):** Only 3 essential tools are registered: `rag_search`, `document_lookup`, `ask_clarification`. Non-essential tools (`analyze_data`, `memory_recall`, `conversation_history`) are skipped to improve tool-calling reliability. This is automatic — no configuration needed.
 ```
+
+> **Small-model mode (context < 16,384 tokens):** Only 3 essential tools are registered: `rag_search`, `document_lookup`, `ask_clarification`. Non-essential tools (`analyze_data`, `memory_recall`, `conversation_history`) are skipped to improve tool-calling reliability. This is automatic -- no configuration needed.
 
 **Key checks:**
 - `"status": "ok"` -- initialization succeeded.
@@ -256,7 +364,7 @@ Expected response (fields may vary):
 **Verify health after init:**
 
 ```bash
-curl http://localhost:8000/health
+curl http://localhost:8001/health
 ```
 
 Expected: `"status": "ok"` with `components.knowledge_store`, `components.embedder`, `components.llm` all showing `"status": "ok"`.
@@ -266,7 +374,7 @@ Expected: `"status": "ok"` with `components.knowledge_store`, `components.embedd
 If the knowledge base is empty (`"documents": 0` in init response), upload a test document:
 
 ```bash
-curl -X POST http://localhost:8000/documents/upload \
+curl -X POST http://localhost:8001/documents/upload \
   -H "X-API-Key: test-admin-key-2026" \
   -F "file=@A:\ML_WORK\ML_WORK\Data_for_AirRag\testing.pdf" \
   -F "parser_backend=auto" \
@@ -397,7 +505,7 @@ Expected: The Gradio user is `admin` (not `default_user`). If testing the employ
 Now we grant download permission for the testing.pdf document. Note: The Gradio UI uses `current_user_id = "admin"` (not `default_user`). The API examples below use `test_employee` as a non-admin user to demonstrate the permission flow. First, find the document ID:
 
 ```bash
-curl http://localhost:8000/documents \
+curl http://localhost:8001/documents \
   -H "X-API-Key: test-admin-key-2026"
 ```
 
@@ -409,7 +517,7 @@ The Gradio UI uses `current_user_id = "admin"` (admins bypass permission checks)
 
 ```bash
 # Check if user exists
-curl http://localhost:8000/admin/users/test_employee \
+curl http://localhost:8001/admin/users/test_employee \
   -H "X-API-Key: test-admin-key-2026"
 ```
 
@@ -432,7 +540,7 @@ store.close()
 **Step 2: Grant download permission:**
 
 ```bash
-curl -X POST http://localhost:8000/admin/permissions/grant \
+curl -X POST http://localhost:8001/admin/permissions/grant \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-admin-key-2026" \
   -d '{"user_id": "test_employee", "doc_id": 1}'
@@ -447,7 +555,7 @@ Expected response:
 **Step 3: Verify permission was stored:**
 
 ```bash
-curl http://localhost:8000/admin/users/test_employee/permissions \
+curl http://localhost:8001/admin/users/test_employee/permissions \
   -H "X-API-Key: test-admin-key-2026"
 ```
 
@@ -571,6 +679,52 @@ How many pages does it have?
 **What to check if it fails:**
 - If the dropdown is empty: Ollama may not be running, or the model list API call failed. Check `ollama list` from the terminal.
 
+### Test 2.14: Document Upload and Indexing (Gradio UI)
+
+**Steps:**
+1. In the Gradio sidebar, locate the document upload area.
+2. Upload a small PDF file (e.g., a 1-2 page test PDF).
+3. Wait for the indexing to complete.
+
+**Expected behavior:**
+- The UI shows a progress indicator during upload and indexing.
+- After indexing completes, the document count in the sidebar increments by 1.
+- Server logs show: chunking, embedding, and storage steps completing.
+- You can now ask questions about the uploaded document's content.
+
+**What to check if it fails:**
+- If upload times out: the file may be too large for the parser. Try a smaller file.
+- If chunk count is 0: the parser failed to extract text. Check server logs for parser errors.
+
+### Test 2.15: Session Management (Gradio UI)
+
+**Steps:**
+1. **Create a new session**: Click "New Session" (or equivalent button) in the Gradio sidebar.
+2. Send a message in the new session (e.g., "Hello, this is session 2").
+3. **Switch sessions**: Click on the previous session in the session list.
+4. Verify the chat history shows the previous session's messages (not the new session's).
+5. **Delete a session**: Select a session and click the delete button.
+6. Verify the session is removed from the list.
+
+**Expected behavior:**
+- New sessions get a unique session ID and appear in the session list.
+- Switching sessions loads the correct conversation history for each.
+- Deleting a session removes it from the list and clears its turns from SQLite.
+- The currently active session is highlighted in the sidebar.
+
+### Test 2.16: Memory Viewing (Gradio UI)
+
+**Steps:**
+1. Have a multi-turn conversation where you share some personal context (e.g., "I am working on a machine learning project about image classification").
+2. Navigate to the memory/facts section in the Gradio sidebar (if available).
+
+**Expected behavior:**
+- The system may extract facts/memories from your conversation (e.g., "User is working on ML image classification project").
+- Memories are listed with their category, fact text, and confidence score.
+- Memories are stored in the `memories` table in `data/state.db`.
+
+**Note**: Memory extraction depends on the LLM's ability to identify persistent facts. Smaller models may not extract memories reliably. This feature is best tested with larger models (OpenAI, Anthropic).
+
 ---
 
 ## Part 3: Test Scenario 2 -- "The Multilingual Conversation" (Gradio + API)
@@ -676,7 +830,7 @@ Translation: "What is the story of Jane Eyre? Tell me in detail."
 This tests the same multilingual capability via the REST API instead of Gradio.
 
 ```bash
-curl -X POST http://localhost:8000/chat \
+curl -X POST http://localhost:8001/chat \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-admin-key-2026" \
   -d '{
@@ -708,7 +862,7 @@ curl -X POST http://localhost:8000/chat \
 Use the `session_id` from Test 3.7:
 
 ```bash
-curl -X POST http://localhost:8000/chat \
+curl -X POST http://localhost:8001/chat \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-admin-key-2026" \
   -d '{
@@ -730,19 +884,19 @@ curl -X POST http://localhost:8000/chat \
 **What this tests**: Phase 1B WhatsApp integration, webhook verification, signature verification, message routing, permissions via channel, voice notes, deduplication.
 
 **Prerequisites**:
-- API server running on port 8000 (`uvicorn airrag.api.server:app --host 0.0.0.0 --port 8000`).
-- System initialized (`POST /init`).
-- ngrok tunnel active (`ngrok http 8000`), public URL noted.
-- Meta webhook configured with the ngrok URL.
-- WhatsApp env vars set in `.env`.
+- AirRAG running via `python run.py --provider ollama --api-port 8001` (system auto-initializes on startup).
+- ngrok tunnel active in a second terminal (`ngrok http 8001`), public URL noted.
+- Meta webhook configured with the ngrok URL (see Section 1.5 Step 8).
+- WhatsApp env vars set in `.env` (`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`).
 - TOML has `whatsapp.enabled = true`.
+- WhatsApp channel initializes automatically on startup -- no separate `POST /init` needed for the webhook.
 
 ### Test 4.1: Webhook Verification
 
 This simulates Meta's verification challenge. Run this curl command:
 
 ```bash
-curl -v "http://localhost:8000/webhooks/whatsapp?hub.mode=subscribe&hub.challenge=test_challenge_12345&hub.verify_token=airrag-verify-token-2026"
+curl -v "http://localhost:8001/webhooks/whatsapp?hub.mode=subscribe&hub.challenge=test_challenge_12345&hub.verify_token=airrag-verify-token-2026"
 ```
 
 **Expected response:**
@@ -753,7 +907,7 @@ curl -v "http://localhost:8000/webhooks/whatsapp?hub.mode=subscribe&hub.challeng
 **Failure test -- wrong verify token:**
 
 ```bash
-curl -v "http://localhost:8000/webhooks/whatsapp?hub.mode=subscribe&hub.challenge=test_challenge_12345&hub.verify_token=wrong-token"
+curl -v "http://localhost:8001/webhooks/whatsapp?hub.mode=subscribe&hub.challenge=test_challenge_12345&hub.verify_token=wrong-token"
 ```
 
 **Expected:** HTTP 403, body: `Verification failed`.
@@ -763,7 +917,7 @@ curl -v "http://localhost:8000/webhooks/whatsapp?hub.mode=subscribe&hub.challeng
 Since you may not have immediate access to the Meta test tool, simulate a WhatsApp incoming message by posting the webhook payload directly:
 
 ```bash
-curl -X POST http://localhost:8000/webhooks/whatsapp \
+curl -X POST http://localhost:8001/webhooks/whatsapp \
   -H "Content-Type: application/json" \
   -d '{
     "object": "whatsapp_business_account",
@@ -809,18 +963,53 @@ curl -X POST http://localhost:8000/webhooks/whatsapp \
 **User auto-creation check:**
 
 ```bash
-curl http://localhost:8000/admin/users/whatsapp_919999888877 \
+curl http://localhost:8001/admin/users/whatsapp_919999888877 \
   -H "X-API-Key: test-admin-key-2026"
 ```
 
 Expected: User exists with `"role": "employee"`, `"channel": "whatsapp"`, `"channel_user_id": "919999888877"`, `"display_name": "Test User"`.
+
+### Test 4.2b: WhatsApp Greeting (Simple Response, No RAG)
+
+Send a simple greeting via real WhatsApp (or simulate as in 4.2 with a different message body and message ID):
+
+**Message body:** `Hello`
+
+**Expected behavior:**
+- The LLM responds with a greeting, no tools are called.
+- Server logs show NO `Tool call: rag_search(...)` line.
+- Response is conversational (e.g., "Hello! How can I help you today?").
+
+### Test 4.2c: WhatsApp RAG Search (Knowledge Question)
+
+**Message body:** `What is Ridge vs Lasso regression?` (assumes ML Book is indexed)
+
+**Expected behavior:**
+- The LLM calls `rag_search` with a query related to Ridge and Lasso regression.
+- Server log shows: `Tool call: rag_search({"query": "Ridge vs Lasso regression"})`.
+- The response contains cited content from the ML Book with `[1]`, `[2]` markers and a `**Sources:**` section.
+- If the ML Book is not indexed, the LLM may answer from general knowledge (acceptable but suboptimal -- index the ML Book first for best results).
+
+### Test 4.2d: WhatsApp Document Request (File Sent as Attachment)
+
+**Message body:** `Send me the testing.pdf file`
+
+**Expected behavior (for admin users):**
+- The LLM calls `document_lookup` with query "testing.pdf".
+- The tool returns a `[DOWNLOAD:/path/to/testing.pdf]` marker (admins bypass permission checks).
+- The message router detects the `[DOWNLOAD:]` pattern and calls `adapter.send_document()` to send the file as a WhatsApp attachment.
+- Server log shows: `Sent WhatsApp message to <phone>: document`.
+
+**Expected behavior (for employee users without permission):**
+- The tool returns: `(Download requires permission -- contact your admin)`.
+- The LLM relays the permission denial. No file is sent.
 
 ### Test 4.3: Document Upload via WhatsApp
 
 Simulate a document message:
 
 ```bash
-curl -X POST http://localhost:8000/webhooks/whatsapp \
+curl -X POST http://localhost:8001/webhooks/whatsapp \
   -H "Content-Type: application/json" \
   -d '{
     "object": "whatsapp_business_account",
@@ -860,7 +1049,7 @@ curl -X POST http://localhost:8000/webhooks/whatsapp \
 **To test successful upload**, first promote the user to admin:
 
 ```bash
-curl -X PUT http://localhost:8000/admin/users/whatsapp_919999888877/role \
+curl -X PUT http://localhost:8001/admin/users/whatsapp_919999888877/role \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-admin-key-2026" \
   -d '{"role": "admin"}'
@@ -877,7 +1066,7 @@ Now the upload is attempted. The media download step will fail (the `media_id_12
 ### Test 4.4: Permission Check -- Employee Asks for Document Download
 
 ```bash
-curl -X POST http://localhost:8000/webhooks/whatsapp \
+curl -X POST http://localhost:8001/webhooks/whatsapp \
   -H "Content-Type: application/json" \
   -d '{
     "object": "whatsapp_business_account",
@@ -914,13 +1103,13 @@ curl -X POST http://localhost:8000/webhooks/whatsapp \
 
 ```bash
 # Grant permission
-curl -X POST http://localhost:8000/admin/permissions/grant \
+curl -X POST http://localhost:8001/admin/permissions/grant \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-admin-key-2026" \
   -d '{"user_id": "whatsapp_919999777766", "doc_id": 1}'
 
 # Employee retries (new message ID)
-curl -X POST http://localhost:8000/webhooks/whatsapp \
+curl -X POST http://localhost:8001/webhooks/whatsapp \
   -H "Content-Type: application/json" \
   -d '{
     "object": "whatsapp_business_account",
@@ -960,7 +1149,7 @@ curl -X POST http://localhost:8000/webhooks/whatsapp \
 This requires `faster-whisper` and `edge-tts` to be installed.
 
 ```bash
-curl -X POST http://localhost:8000/webhooks/whatsapp \
+curl -X POST http://localhost:8001/webhooks/whatsapp \
   -H "Content-Type: application/json" \
   -d '{
     "object": "whatsapp_business_account",
@@ -1007,7 +1196,7 @@ Send two messages from the same WhatsApp user:
 
 ```bash
 # Message 1
-curl -X POST http://localhost:8000/webhooks/whatsapp \
+curl -X POST http://localhost:8001/webhooks/whatsapp \
   -H "Content-Type: application/json" \
   -d '{
     "object": "whatsapp_business_account",
@@ -1027,7 +1216,7 @@ curl -X POST http://localhost:8000/webhooks/whatsapp \
   }'
 
 # Wait 15-30 seconds for processing, then send Message 2
-curl -X POST http://localhost:8000/webhooks/whatsapp \
+curl -X POST http://localhost:8001/webhooks/whatsapp \
   -H "Content-Type: application/json" \
   -d '{
     "object": "whatsapp_business_account",
@@ -1073,7 +1262,7 @@ Expected: 4 turns (user, assistant, user, assistant) in order.
 Resend the exact same payload from Test 4.7 Message 1 (same `wamid.test_msg_007`):
 
 ```bash
-curl -X POST http://localhost:8000/webhooks/whatsapp \
+curl -X POST http://localhost:8001/webhooks/whatsapp \
   -H "Content-Type: application/json" \
   -d '{
     "object": "whatsapp_business_account",
@@ -1137,7 +1326,22 @@ What documents do you have?
 - The LLM calls `document_lookup` or `rag_search` depending on its judgment.
 - Response is delivered as a Telegram text message (Markdown formatting may be applied).
 
-### Test 4B.3: /status Command
+### Test 4B.3: /clear Command (Session Reset)
+
+**Input message:**
+```
+/clear
+```
+
+**Expected behavior:**
+- The bot responds with a confirmation message that the session history has been cleared.
+- All previous turns for this Telegram user's session are deleted from SQLite.
+- The next message starts a fresh conversation (no memory of previous exchanges).
+- This is handled directly by the polling bot, not by the conversation engine.
+
+**Verification**: After `/clear`, send a follow-up like "Who is the main character?" (without mentioning any book). The bot should NOT know what book you were discussing previously.
+
+### Test 4B.4: /status Command
 
 **Input message:**
 ```
@@ -1145,12 +1349,35 @@ What documents do you have?
 ```
 
 **Expected behavior:**
-- The bot responds with a status message showing the current provider, model, and document count.
+- The bot responds with a status message showing:
+  - Current LLM provider (e.g., "ollama")
+  - Model name (e.g., "qwen3.5:4b")
+  - Number of registered tools (e.g., 3 or 6)
+  - Number of indexed documents
+  - Server uptime
 - This is handled directly by the polling bot, not by the conversation engine.
 
-### Test 4B.4: Channel Commands
+### Test 4B.5: /switchmode Command (Provider Switching)
 
-Test the special command system:
+**Input message:**
+```
+/switchmode ollama
+```
+
+**Expected behavior:**
+- The bot responds with a confirmation that the provider has been switched (or confirmed if already on that provider).
+- Subsequent messages use the specified provider.
+- Valid options: `ollama`, `openai`, `anthropic`, `local`.
+
+**Test invalid input:**
+```
+/switchmode invalid_provider
+```
+- The bot responds with an error message listing valid provider options.
+
+### Test 4B.6: Channel Commands (Legacy Format)
+
+Test the double-dash command system (alternative to slash commands):
 
 1. Send `--provider ollama` to switch/confirm provider.
 2. Send `--status` to check current status.
@@ -1161,7 +1388,7 @@ Test the special command system:
 - These are intercepted by the Telegram polling handler before reaching the conversation engine.
 - Server logs show the command being handled.
 
-### Test 4B.5: Voice Note (if voice deps installed)
+### Test 4B.7: Voice Note (if voice deps installed)
 
 > **Note:** The system uses Whisper `small` model (244M params, ~500MB VRAM) for STT. This provides 2-3x better accuracy than the `base` model.
 
@@ -1177,7 +1404,7 @@ Send a voice note via Telegram (hold the microphone button and record a short me
 **Expected behavior (without voice deps):**
 - The bot responds: "Voice support is not available. Please send a text message instead."
 
-### Test 4B.6: Document Upload via Telegram
+### Test 4B.8: Document Upload via Telegram
 
 Send a PDF file to the bot (attach a file in Telegram).
 
@@ -1187,7 +1414,7 @@ Send a PDF file to the bot (attach a file in Telegram).
 - To test successful upload, first promote the user to admin:
 
 ```bash
-curl -X PUT http://localhost:8000/admin/users/telegram_<your_user_id>/role \
+curl -X PUT http://localhost:8001/admin/users/telegram_<your_user_id>/role \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-admin-key-2026" \
   -d '{"role": "admin"}'
@@ -1195,7 +1422,7 @@ curl -X PUT http://localhost:8000/admin/users/telegram_<your_user_id>/role \
 
 Then resend the file.
 
-### Test 4B.7: Session Continuity
+### Test 4B.9: Session Continuity
 
 1. Send: `What is Jane Eyre about?`
 2. Wait for the response.
@@ -1355,7 +1582,7 @@ for rel in data['relationships'][:5]:
 Restart the API server (or Gradio UI) and reinitialize:
 
 ```bash
-curl -X POST http://localhost:8000/init \
+curl -X POST http://localhost:8001/init \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-admin-key-2026" \
   -d '{"provider": "ollama"}'
@@ -1770,7 +1997,7 @@ except ImportError as e:
 | POST | `/webhooks/whatsapp` | Signature (optional) | WhatsApp incoming messages |
 | POST | `/webhooks/telegram` | None | Telegram incoming updates |
 
-**Recommended startup**: Use `python run.py --provider ollama` to start the full system (Telegram polling + Gradio UI + shared engine) in a single process. See Section 1.7 Option D for details.
+**Recommended startup**: Use `python run.py --provider ollama --api-port 8001` to start the full system (Telegram polling + Gradio UI + REST API + shared engine) in a single process. See Section 1.7 Option D for details.
 
 ---
 
