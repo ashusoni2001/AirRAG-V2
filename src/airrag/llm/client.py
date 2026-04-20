@@ -132,6 +132,7 @@ class LLMClient:
         tools: list[dict] | None = None,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        tool_choice: str | dict | None = None,
     ) -> LLMResponse:
         """Send messages to the LLM and get a response.
 
@@ -140,6 +141,9 @@ class LLMClient:
             tools: Tool definitions (OpenAI function-calling format).
             temperature: Override config temperature.
             max_tokens: Override config max_tokens.
+            tool_choice: Force a tool-use strategy. Provider-specific.
+                For Anthropic: "auto" | "any" | {"type": "tool", "name": "<tool>"}.
+                Ignored by providers that don't support it.
 
         Returns:
             LLMResponse with content and/or tool_calls.
@@ -152,7 +156,7 @@ class LLMClient:
 
         for attempt in range(max_retries):
             try:
-                coro = self._dispatch_chat(messages, tools, temperature, max_tokens)
+                coro = self._dispatch_chat(messages, tools, temperature, max_tokens, tool_choice)
                 timeout = self._llm_config.timeout
                 # Local models (Ollama) are slower — use a longer timeout
                 if self._provider == "ollama" and timeout and timeout > 0:
@@ -192,12 +196,12 @@ class LLMClient:
         raise RuntimeError("LLM chat failed after all retries")
 
     async def _dispatch_chat(
-        self, messages, tools, temperature, max_tokens,
+        self, messages, tools, temperature, max_tokens, tool_choice=None,
     ) -> LLMResponse:
         if self._provider == "openai":
-            return await self._chat_openai(messages, tools, temperature, max_tokens)
+            return await self._chat_openai(messages, tools, temperature, max_tokens, tool_choice)
         elif self._provider == "anthropic":
-            return await self._chat_anthropic(messages, tools, temperature, max_tokens)
+            return await self._chat_anthropic(messages, tools, temperature, max_tokens, tool_choice)
         elif self._provider == "local":
             return await self._chat_local(messages, tools, temperature, max_tokens)
         elif self._provider == "ollama":
@@ -283,7 +287,7 @@ class LLMClient:
         )
 
     async def _chat_openai(
-        self, messages, tools, temperature, max_tokens
+        self, messages, tools, temperature, max_tokens, tool_choice=None,
     ) -> LLMResponse:
         cfg = self._llm_config.openai
         kwargs: dict = {
@@ -294,6 +298,17 @@ class LLMClient:
         }
         if tools and self._capabilities.tool_use:
             kwargs["tools"] = tools
+            if tool_choice is not None:
+                # OpenAI format: "auto" | "required" | {"type": "function", "function": {"name": "..."}}
+                if isinstance(tool_choice, dict) and tool_choice.get("type") == "tool":
+                    kwargs["tool_choice"] = {
+                        "type": "function",
+                        "function": {"name": tool_choice["name"]},
+                    }
+                elif tool_choice == "any":
+                    kwargs["tool_choice"] = "required"
+                else:
+                    kwargs["tool_choice"] = tool_choice
 
         response = await self._client.chat.completions.create(**kwargs)
         choice = response.choices[0]
@@ -432,7 +447,7 @@ class LLMClient:
         )
 
     async def _chat_anthropic(
-        self, messages, tools, temperature, max_tokens
+        self, messages, tools, temperature, max_tokens, tool_choice=None,
     ) -> LLMResponse:
         cfg = self._llm_config.anthropic
 
@@ -458,6 +473,12 @@ class LLMClient:
                     "input_schema": func.get("parameters", {"type": "object", "properties": {}}),
                 })
             kwargs["tools"] = anthropic_tools
+            # tool_choice: "auto" (default) | "any" | {"type": "tool", "name": "<tool>"}
+            if tool_choice is not None:
+                if isinstance(tool_choice, str):
+                    kwargs["tool_choice"] = {"type": tool_choice}
+                else:
+                    kwargs["tool_choice"] = tool_choice
 
         response = await self._client.messages.create(**kwargs)
 

@@ -207,6 +207,8 @@ class WhatsAppAdapter(ChannelAdapter):
         self, recipient_id: str, file_path: str, caption: str = "",
     ) -> None:
         """Send a document by first uploading it, then sending the media ID."""
+        from pathlib import Path
+
         media_id = await self._upload_media(file_path)
         if not media_id:
             # Fallback: send caption as text
@@ -216,12 +218,20 @@ class WhatsAppAdapter(ChannelAdapter):
             )
             return
 
+        # Meta Cloud API: `filename` sets the chat-bubble display name.
+        # Without it, WhatsApp renders the file as "Untitled".
+        display_name = Path(file_path).name
         payload: dict = {
             "type": "document",
-            "document": {"id": media_id},
+            "document": {
+                "id": media_id,
+                "filename": display_name,
+            },
         }
-        if caption:
-            payload["document"]["caption"] = caption[:1024]  # WhatsApp caption limit
+        # Suppress caption when it duplicates the filename (router passes
+        # caption=filename as a legacy workaround for the Untitled bug).
+        if caption and caption != display_name:
+            payload["document"]["caption"] = caption[:1024]
 
         await self._send_message(recipient_id, payload)
 

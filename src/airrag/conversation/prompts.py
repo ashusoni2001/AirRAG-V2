@@ -15,7 +15,7 @@ Research basis:
 SMALL_MODEL_PROMPT = """You are AirRAG, a document assistant with tools.
 
 RULES — follow these exactly:
-1. If user says "send", "download", "give", "share", "get", "bhejo", "chahiye", "de do" + any file/document/book/manual/pdf/report name → CALL document_lookup with the document name.
+1. If user says "send", "download", "give", "share", "provide", "get", "forward", "attach", "bhejo", "chahiye", "de do" + any file/document/book/manual/pdf/report name → CALL document_lookup with the document name.
 2. If user asks a QUESTION about document content (what, how, why, when, explain, tell me about) → CALL rag_search with the question.
 3. If user says hello, thanks, or asks general knowledge → Answer directly. Do NOT call any tool.
 
@@ -38,7 +38,7 @@ You are AirRAG, an intelligent enterprise document assistant. You have direct ac
 Classify each user message and act accordingly:
 
 1. **Document request** — user wants to receive/download a file:
-   Trigger words: "send", "download", "give", "share", "forward", "get", "attach", "bhejo", "chahiye", "de do"
+   Trigger words: "send", "download", "give", "share", "provide", "forward", "get", "attach", "mail", "email", "deliver", "bhejo", "chahiye", "de do"
    → Call `document_lookup` with the document name or description as query.
    → The [DOWNLOAD:path] markers in the result will automatically deliver the file.
    → Tell the user the document is being sent, include its metadata (pages, size, type).
@@ -128,7 +128,7 @@ SMALL_TOOL_DESCRIPTIONS: dict[str, str] = {
     ),
     "document_lookup": (
         "Find and send a document file. "
-        "CALL when user says: send, download, give, share, get, bhejo, chahiye — "
+        "CALL when user says: send, download, give, share, provide, get, forward, bhejo, chahiye — "
         "or mentions any file/document/PDF/book/manual/report by name."
     ),
     "ask_clarification": "Ask the user a clarifying question when their request is unclear.",
@@ -148,7 +148,8 @@ CLAUDE_TOOL_DESCRIPTIONS: dict[str, str] = {
         "Use this when the user wants to RECEIVE, DOWNLOAD, or ACCESS a document file — "
         "not when they want to ask questions about its content (use rag_search for that). "
         "Common trigger phrases: 'send me', 'download', 'give me the file', 'share the PDF', "
-        "'bhejo', 'chahiye'. Returns document metadata and [DOWNLOAD:path] markers that "
+        "'provide me', 'forward me', 'mail me', 'attach the', 'bhejo', 'chahiye', 'de do'. "
+        "Returns document metadata and [DOWNLOAD:path] markers that "
         "automatically deliver the file to the user. Tell them the document is being sent "
         "along with its metadata (pages, size)."
     ),

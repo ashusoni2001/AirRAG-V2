@@ -27,6 +27,31 @@ from airrag.types import LLMResponse, Memory, Message, Role, ToolCall, Turn
 log = logging.getLogger(__name__)
 
 
+# Download-intent classifier. Matches messages where the user is clearly asking to
+# receive a file (verb + receiver or Hindi/Hinglish equivalents). Used to force
+# `document_lookup` tool-use rather than letting the LLM decide from polluted history.
+_DOWNLOAD_INTENT_RE = re.compile(
+    r"\b("
+    r"(send|give|share|provide|download|forward|attach|mail|email|deliver|fetch)\s+"
+    r"(me|us|the|this|that|a|an|it|to\s+me)\b"
+    r"|bhejo|bhej\s+do|de\s+do|chahiye"
+    r"|can\s+(you|u)\s+(send|give|share|provide|download|forward|attach|mail|email)"
+    r")",
+    re.IGNORECASE,
+)
+
+# Providers whose SDKs support `tool_choice` forcing. Ollama/local fall back to
+# `auto` and rely on prompt-level steering.
+_TOOL_FORCE_PROVIDERS = {"anthropic", "openai"}
+
+
+def is_download_intent(message: str) -> bool:
+    """Return True if the user message strongly implies a file-delivery request."""
+    if not message:
+        return False
+    return bool(_DOWNLOAD_INTENT_RE.search(message))
+
+
 class EventType(str, Enum):
     TOKEN = "token"
     TOOL_CALL = "tool_call"
@@ -161,6 +186,24 @@ class ConversationEngine:
         if history and history[-1].role == "user" and history[-1].content == user_message:
             history = history[:-1]
 
+        # Download-intent gate: when the user clearly asks for a file, force the
+        # document_lookup tool and aggressively truncate history. Long sessions
+        # accumulate "assistant wrote metadata text" patterns that cause Claude to
+        # skip the tool call; forcing removes that failure mode deterministically.
+        forced_tool_choice = None
+        if (
+            is_download_intent(user_message)
+            and "document_lookup" in self._tools
+            and llm.provider in _TOOL_FORCE_PROVIDERS
+        ):
+            forced_tool_choice = {"type": "tool", "name": "document_lookup"}
+            if len(history) > 2:
+                history = history[-2:]
+            log.info(
+                f"Download intent detected — forcing document_lookup "
+                f"(history truncated to {len(history)} turns)"
+            )
+
         # Build context with tool-aware budgeting
         tool_info = [(t.name, t.description.split(".")[0]) for t in self._tools.values()]
         messages = build_context(
@@ -185,7 +228,10 @@ class ConversationEngine:
         for iteration in range(max_iterations):
             log.info(f"Agent iteration {iteration + 1}/{max_iterations} — sending {len(messages)} messages to LLM")
 
-            response = await llm.chat(messages, tools=tool_defs)
+            # Force tool only on the first iteration. Subsequent iterations feed
+            # tool results back and need the LLM free to generate the final reply.
+            iter_tool_choice = forced_tool_choice if iteration == 0 else None
+            response = await llm.chat(messages, tools=tool_defs, tool_choice=iter_tool_choice)
 
             log.info(
                 f"LLM response: {response.prompt_tokens}pt/{response.completion_tokens}ct, "
@@ -327,6 +373,21 @@ class ConversationEngine:
         if history and history[-1].role == "user" and history[-1].content == user_message:
             history = history[:-1]
 
+        # Download-intent gate (same logic as run_turn — keep parity).
+        forced_tool_choice = None
+        if (
+            is_download_intent(user_message)
+            and "document_lookup" in self._tools
+            and llm.provider in _TOOL_FORCE_PROVIDERS
+        ):
+            forced_tool_choice = {"type": "tool", "name": "document_lookup"}
+            if len(history) > 2:
+                history = history[-2:]
+            log.info(
+                f"[stream] Download intent detected — forcing document_lookup "
+                f"(history truncated to {len(history)} turns)"
+            )
+
         # Build context with tool-aware budgeting
         tool_info = [(t.name, t.description.split(".")[0]) for t in self._tools.values()]
         messages = build_context(
@@ -445,7 +506,10 @@ class ConversationEngine:
                 f"[stream] Agent iteration {iteration + 1}/{max_iterations} "
                 f"— probing for tool calls ({len(messages)} messages)"
             )
-            response = await llm.chat(messages, tools=tool_defs)
+            # Force document_lookup on the first iteration when the user clearly
+            # asked for a file. Subsequent iterations need free generation.
+            iter_tool_choice = forced_tool_choice if iteration == 0 else None
+            response = await llm.chat(messages, tools=tool_defs, tool_choice=iter_tool_choice)
 
             log.info(
                 f"[stream] LLM probe: tool_calls={len(response.tool_calls)}, "
