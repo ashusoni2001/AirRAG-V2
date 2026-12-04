@@ -51,3 +51,9 @@ htmlcov/
 tmp/
 temp/
 *.tmp
+
+# Local-only: personal settings, runtime artifacts, internal and client docs
+.claude/settings.local.json
+.gradio/
+project-progress.md
+M3M-*.md
